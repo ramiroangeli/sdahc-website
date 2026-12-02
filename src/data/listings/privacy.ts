@@ -29,6 +29,9 @@ const VOCAB = [
   'Group', 'Groups', 'Floor', 'Garage', 'Parking', 'Lock', 'Single', 'Double', 'Freehold', 'Passive', 'Management', 'Managed', 'Full', 'Established', 'Purpose', 'Built', 'Modern', 'Quality', 'Secure',
   'Safe', 'Open', 'Plan', 'Living', 'Kitchen', 'Bathroom', 'Laundry', 'Garden', 'Yard', 'Backyard', 'Courtyard', 'Wheelchair', 'Ramp', 'Hoist', 'Fire', 'Sprinklers', 'Backup', 'Generator', 'Smart', 'Home',
   'Automation', 'Technology', 'Assistive', 'Breakout', 'Space', 'Carer', 'Carers', 'Staff', 'Overnight', 'Awake', 'Shared', 'Individual', 'Independent', 'Supported', 'Needs', 'Level', 'Levels', 'Manager', 'Coordinator', 'Officer', 'Team', 'Worker', 'Workers', 'Agency', 'Agent', 'Company', 'Association',
+  // Ordinary English function and number words. They start the next clause after a keyword ("two SDA residents Each with a bedroom", "participants In the home") and are never a person's name.
+  // Deliberately NOT included: words that are also given names or surnames (Will, May, Mark, Grant, Hope, Rose, Young ...), so "participant Will" is still a name.
+  'Each', 'Every', 'All', 'Both', 'Any', 'Some', 'In', 'At', 'On', 'Of', 'For', 'With', 'Within', 'Without', 'And', 'Or', 'But', 'The', 'A', 'An', 'Is', 'Are', 'Has', 'Have', 'Who', 'Which', 'That', 'This', 'These', 'Those', 'Their', 'Its', 'To', 'From', 'By', 'As', 'Also', 'Including', 'Includes', 'Include', 'Plus', 'Live', 'Living', 'Lives', 'Enjoy', 'Enjoys', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
 ];
 const VOCAB_SET = new Set(VOCAB.map((w) => w.toLowerCase()));
 /** A word is vocabulary when every capitalised part of it is ("NDIA-enrolled" is; "Lee-Smith" is not). Lower-case parts are ordinary words and never names. */

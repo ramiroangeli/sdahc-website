@@ -114,8 +114,9 @@ export const checkPublicSafety = (content: PublicContent, ctx: SafetyContext): s
 
   // 4. personal data (participants, staff, owners)
   const publicProse = JSON.stringify({ t: c.title, l: c.location?.label, d: c.description, p: c.photos.map((p) => p.alt), i: investmentText, o: c.sda.ooa, m: c.property?.municipality, k: c.property?.parking });
-  // names are looked for in the text WITH its line structure (a line break ends a run); the scans above look at the serialised form
-  const nameScan = [c.title, c.location?.label, ...c.description, ...c.photos.map((p) => ('alt' in p ? p.alt : '')), investmentText?.tenure, investmentText?.providerArrangement, c.sda.ooa, c.property?.municipality, c.property?.parking].filter((x): x is string => typeof x === 'string' && x.length > 0).join('\n');
+  // names are looked for in the text WITH its line structure (a line break ends a run); the scans above look at the serialised form. `content.description`, not `c.description`: `c` has its line breaks turned into spaces,
+  // which glued a bullet list together ("... for two SDA residents\n- Two large participant bedrooms" became "residents - Two", read as the name "Two").
+  const nameScan = [c.title, c.location?.label, ...content.description, ...c.photos.map((p) => ('alt' in p ? p.alt : '')), investmentText?.tenure, investmentText?.providerArrangement, c.sda.ooa, c.property?.municipality, c.property?.parking].filter((x): x is string => typeof x === 'string' && x.length > 0).join('\n');
   const prose = norm(publicProse);
   if (EMAIL.test(prose)) issues.push('an email address appears in public text');
   if (PHONE.test(prose)) issues.push('a phone number appears in public text');

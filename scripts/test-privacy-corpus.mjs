@@ -23,13 +23,28 @@ export default async function run({ t, section }) {
     'Improved Liveability (IL) 3-participant dwelling', 'For the resident, Fully Accessible features include a Wheelchair Ramp', 'Participants Care and Support Team on site',
     'The participant. High Physical Support dwelling', 'Includes 3 SDA participants\n- NDIA-enrolled Improved Liveability accommodation', 'Suitable for 2 participants\n- Onsite Overnight Assistance', 'resident Management and Coordinator office', 'FA design, resident Hoist track and Backup Generator', 'Tenant Provider Association member',
   ];
+  const GENERIC = [
+    'participant bedrooms', 'Participant Bedrooms', 'Four participant bedrooms and one overnight room.', 'participant accommodation', 'Participant Accommodation', 'Includes participant accommodation for the household.',
+    'two SDA residents', 'Two SDA Residents', 'Home for two SDA residents.', 'Home for two SDA residents Each with a bedroom', 'Suits two SDA residents Living independently', 'Suits participants Each with an ensuite', 'Shared by residents In the home',
+    'Designed for tenants With high support needs', 'participants Including a carer',
+  ];
+  t('generic SDA expressions (participant bedrooms, participant accommodation, two SDA residents) are not names, even when a sentence continues in capitals', GENERIC.filter((x) => flagsName(x)).length === 0, GENERIC.filter((x) => flagsName(x)).join(' | '));
+  const WHIPRAY = readFileSync(join(repoRoot, 'scripts/fixtures/whipray-description.json'), 'utf8');
+  const wd = JSON.parse(WHIPRAY); t('the published Whipray Circuit description raises no participant-name issue (every paragraph and the whole text)', [...wd, wd.join('\n')].filter((x) => flagsName(x)).length === 0);
+  const DRAFT = readFileSync(join(repoRoot, 'scripts/fixtures/whipray-draft-118e880690-description.txt'), 'utf8').trimEnd();
+  const draftIssues = (() => { const c = structuredClone(base.content); c.description = L.descriptionBlocks(DRAFT); return L.checkPublicSafety(c, ctx); })();
+  t('the description of draft lst_118e880690 (37 Whipray Circuit, ends in a bullet list: "... two SDA residents" then "- Two large participant bedrooms") raises no participant-name issue', !draftIssues.some((i) => /identifiable participant/.test(i)), draftIssues.join(' | '));
+  const LISTS = ['Purpose-built for two SDA residents\n- Two large participant bedrooms', 'Suits two SDA residents\n- Private ensuite to each participant bedroom\n- Dedicated Robust breakout room', 'Includes participant accommodation\n- Fully Accessible features'];
+  t('a bullet list is read line by line: the last words of one line never join the first words of the next', LISTS.filter((x) => flagsName(x)).length === 0, LISTS.filter((x) => flagsName(x)).join(' | '));
+  const LIST_NAMES = ['Suits two SDA residents\n- participant John Smith', 'Purpose-built home\n- resident Jane Doe lives in the front room', 'Features\n- tenant Peter Brown pays on time'];
+  t('names inside a bullet list are still blocked (participant John Smith, resident Jane Doe, tenant Peter Brown)', LIST_NAMES.filter((x) => !flagsName(x)).length === 0, LIST_NAMES.filter((x) => !flagsName(x)).join(' | '));
   t('every legitimate SDA phrase passes (capitals, hyphens, abbreviations, punctuation and caps headings)', OK.filter((x) => flagsName(x)).length === 0, OK.filter((x) => flagsName(x)).join(' | '));
 
   section('privacy corpus: names are blocked');
   const NAMES = [
     'Participant Jane Smith has a medical diagnosis.', 'participant named Ann Lee', 'resident Mary Jones lives in the back room', 'Tenant Bob Brown pays on time', 'tenant called Bob', 'The participant, Jane Smith, enjoys the garden',
     'participant: Peter Nguyen', 'resident (Maria Rossi) has lived here for years', 'resident - Tom Baker', 'participant known as Sam', 'participant name is Lee', 'PARTICIPANT JANE SMITH', 'participant Ann', 'resident Smith',
-    'Mr Smith is the long term tenant', 'Mrs Jones lives next door', 'Dr Patel visits weekly', 'participant O\'Brien', 'resident Mary-Jane Watson', 'Tenant Kim Lee-Smith',
+    'Mr Smith is the long term tenant', 'Mrs Jones lives next door', 'Dr Patel visits weekly', 'participant O\'Brien', 'participant John Smith', 'resident Jane Doe', 'tenant Peter Brown', 'participant Will', 'resident Each Smith', 'participants In Jane Doe', 'resident Mary-Jane Watson', 'Tenant Kim Lee-Smith',
   ];
   t('every synthetic name is blocked', NAMES.filter((x) => !flagsName(x)).length === 0, NAMES.filter((x) => !flagsName(x)).join(' | '));
 
