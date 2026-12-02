@@ -2,7 +2,6 @@ import type { ComplianceConfig, PublicContent } from './schema';
 import { isDemoPhoto } from './schema';
 import { descriptionApprovalHash, hasFinancialFigures, investmentApprovalValid, VICTORIAN_FINANCIAL_RESTRICTION } from './investment';
 import { isApprovedAgency } from './agencies';
-import { findNamedParticipant } from './privacy';
 export { findNamedParticipant, findPersonalNames } from './privacy';
 import { hasPortfolioFigures, portfolioApprovalValid, touchesVictoria } from './portfolio';
 
@@ -114,14 +113,11 @@ export const checkPublicSafety = (content: PublicContent, ctx: SafetyContext): s
 
   // 4. personal data (participants, staff, owners)
   const publicProse = JSON.stringify({ t: c.title, l: c.location?.label, d: c.description, p: c.photos.map((p) => p.alt), i: investmentText, o: c.sda.ooa, m: c.property?.municipality, k: c.property?.parking });
-  // names are looked for in the text WITH its line structure (a line break ends a run); the scans above look at the serialised form. `content.description`, not `c.description`: `c` has its line breaks turned into spaces,
-  // which glued a bullet list together ("... for two SDA residents\n- Two large participant bedrooms" became "residents - Two", read as the name "Two").
-  const nameScan = [c.title, c.location?.label, ...content.description, ...c.photos.map((p) => ('alt' in p ? p.alt : '')), investmentText?.tenure, investmentText?.providerArrangement, c.sda.ooa, c.property?.municipality, c.property?.parking].filter((x): x is string => typeof x === 'string' && x.length > 0).join('\n');
   const prose = norm(publicProse);
   if (EMAIL.test(prose)) issues.push('an email address appears in public text');
   if (PHONE.test(prose)) issues.push('a phone number appears in public text');
-  // Detect explicit names associated with participants; this assists, but never replaces, the Publisher's privacy review.
-  if (findNamedParticipant(nameScan)) issues.push('an identifiable participant appears in public text');
+  // Participant names: there is NO automatic name alarm any more (it kept raising false positives on ordinary SDA wording, and the decision was to drop it). The Publisher's declaration
+  // before publishing and the reviewer's reading of the text are the control. privacy.ts and its exports remain as an unused helper; nothing here calls it.
 
   // 4a. optional commercial block: private by default. It is valid only if it still matches the values a Publisher approved, and Victorian listings
   // never carry income or yield (conservative restriction pending the OIEC or legal advice; not a legal determination).
