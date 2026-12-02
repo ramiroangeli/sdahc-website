@@ -64,7 +64,7 @@ export default async function run({ t, section }) {
     const gone = L.buildPublicListings({ records: [rec], snapshots: [snap], now: new Date('2026-11-19T00:00:00Z'), ctx, withdrawn: new Set([ID]), order: [] });
     return one.length === 1 && one[0].type === 'portfolio' && gone.length === 0;
   })());
-  t('the card carries every state in data-state so the state filter finds it; the hero fan shows individual properties only', /data-state=\{states\.join\(' '\)\}/.test(rd('src/components/ListingCard.astro')) && /\.split\(' '\)\.includes\(f\.state\)/.test(rd('src/components/ListingsCatalogue.astro')) && /filter\(\(l\) => !!l\.address\)/.test(rd('src/components/HeroCardFan.astro')));
+  t('the card carries every state in data-state so the state filter finds it; the hero fan shows individual properties only', /data-state=\{states\.join\(' '\)\}/.test(rd('src/components/ListingCard.astro')) && /\.split\(' '\)\.includes\(f\.state\)/.test(rd('src/components/ListingsCatalogue.astro')) && /heroEligible = \(l: PublicListing\): boolean => !!\(l\.address \|\| l\.location\)/.test(rd('src/data/listings/hero-fan.ts')) && /heroListings\(listings\)/.test(rd('src/components/HeroCardFan.astro')));
   t('the enquiry form sends the portfolio id and the page says portfolio, not property', /listingId=\{listing\.id\}/.test(rd('src/pages/opportunities/[slug].astro')) && /Enquire about this \{noun\}/.test(rd('src/pages/opportunities/[slug].astro')));
 
   section('portfolio: the publication job');
