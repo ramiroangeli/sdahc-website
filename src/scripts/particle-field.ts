@@ -13,7 +13,8 @@ const TAU = Math.PI * 2;
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (t: number) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const rgb = (hex: string) => { const h = hex.replace('#', ''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+// the minified CSS may serve #fff for #FFFFFF, so short hex is expanded
+const rgb = (hex: string) => { let h = hex.replace('#', '').trim(); if (h.length === 3) h = h.replace(/./g, (c) => c + c); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) || 0); };
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => Math.round(lerp(v, b[i], t)));
 
 /** One lit sphere: a soft halo, a body shaded from a pale highlight to a dark rim, all in the given brand colour. */
@@ -83,6 +84,7 @@ export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColo
     return { s: lerp(A.s[i], A.s[i + 1], t), a: lerp(A.a[i], A.a[i + 1], t) };
   };
 
+  const A0 = new Float64Array(5), A1 = new Float64Array(5);   // scratch targets: nothing is allocated per particle or per frame
   // ---- one frame --------------------------------------------------------------------------------------------------------------------------------
   const draw = (dt: number) => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
@@ -95,12 +97,7 @@ export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColo
     const R = 250 * scale, push = 78 * scale, count = Math.floor(N * quality), tt = animate ? clock : 0;
     const sF = Math.floor(s), sT = smooth(s - sF), kick = clamp(vel * 0.018, -46, 46);
     const dimK = anchors ? smooth((heroP - 0.4) / 0.45) * (1 - smooth((scrollShown - anchors.heroEnd) / (h * 0.6))) : 0;   // keep the brand statement legible
-    for (let i = 0; i < count; i++) {
-      const zi = z[i];
-      // targets of each state, in px
-      const sway = animate ? 7 * scale * (0.3 + zi) : 0;
-      let px = 0, py = 0, zz = zi, sc = 1, aa = 1;
-      const put = (state: number) => {
+    const put = (i: number, zi: number, state: number, o: Float64Array) => {
         let x: number, y: number, zs = zi, ss = 1, as = 1;
         if (state === 0) { x = ax[i] * w; y = ay[i] * h - par * 0.34 * h * (0.15 + zi); }
         else if (state === 1) {
@@ -111,9 +108,14 @@ export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColo
           const c = clusterAt[cl[i]], gap = 17 * scale * (0.75 + 0.5 * Math.min(1, h / 700));
           x = c[0] * w + cxk[i] * gap + Math.sin(tt * 0.35 + ph[i]) * 2; y = c[1] * h + cyk[i] * gap + Math.cos(tt * 0.3 + ph2[i]) * 2; zs = 0.5 + (zi - 0.5) * 0.45; ss = 0.8; as = 0.9;
         } else { const e = ax[i] < 0.5 ? ax[i] * 0.34 : 1 - (1 - ax[i]) * 0.34; x = e * w; y = (ay[i] % 1.2) * h; ss = 0.8; as = 0.55; }
-        return [x, y, zs, ss, as];
-      };
-      const A0 = put(sF), A1 = sF < 3 ? put(sF + 1) : A0;
+        o[0] = x; o[1] = y; o[2] = zs; o[3] = ss; o[4] = as;
+    };
+    for (let i = 0; i < count; i++) {
+      const zi = z[i];
+      // targets of each state, in px
+      const sway = animate ? 7 * scale * (0.3 + zi) : 0;
+      let px = 0, py = 0, zz = zi, sc = 1, aa = 1;
+      put(i, zi, sF, A0); if (sF < 3 && sT > 0.001) put(i, zi, sF + 1, A1); else A1.set(A0);
       px = lerp(A0[0], A1[0], sT); py = lerp(A0[1], A1[1], sT); zz = lerp(A0[2], A1[2], sT); sc = lerp(A0[3], A1[3], sT); aa = lerp(A0[4], A1[4], sT);
       px += Math.sin(tt * 0.31 + ph[i]) * sway; py += Math.cos(tt * 0.27 + ph2[i]) * sway;
       if (animate) { px -= gx * 54 * scale * (0.15 + zz); py -= gy * 40 * scale * (0.15 + zz); py -= kick * (zz - 0.35); }

@@ -49,7 +49,8 @@
     }
   };
 
-  if (canvas) afterLoad(() => idle(() => setup(canvas)));
+  // any failure leaves the plain navy background: the content never depends on the field
+  if (canvas) afterLoad(() => idle(() => { try { setup(canvas); } catch { canvas.hidden = true; if (btn) btn.hidden = true; } }));
 </script>
 
 <style>
