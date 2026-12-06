@@ -139,7 +139,8 @@ export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColo
     }
     ctx.globalAlpha = 1;
     // the light section (paper) must stay clean: the field is only seen over the dark sections
-    if (anchors) for (const [y0, y1] of anchors.light) { const t = y0 - scrollShown, b = y1 - scrollShown; if (b > 0 && t < h) { ctx.globalCompositeOperation = 'destination-out'; ctx.fillRect(0, t, w, b - t); ctx.globalCompositeOperation = 'source-over'; } }
+    // (uses the real scroll, not the eased one: this edge belongs to the page)
+    if (anchors) for (const [y0, y1] of anchors.light) { const t = y0 - scrollTarget, b = y1 - scrollTarget; if (b > 0 && t < h) { ctx.globalCompositeOperation = 'destination-out'; ctx.fillRect(0, t, w, b - t); ctx.globalCompositeOperation = 'source-over'; } }
   };
 
   // ---- loop ---------------------------------------------------------------------------------------------------------------------------------
