@@ -21,7 +21,7 @@
 
   const setup = (cv: HTMLCanvasElement) => {
     if (!cv.getContext) return;
-    const field = createParticleField(cv, { blue: v('--blue'), sky: v('--sky'), ice: v('--ice'), teal: v('--teal'), white: v('--white'), navy: v('--navy') }, { animate: !reduce, touch });
+    const field = createParticleField(cv, { blue: v('--blue'), sky: v('--sky'), ice: v('--ice'), white: v('--white'), navy: v('--navy') }, { animate: !reduce, touch });
     // the canvas is the viewport (lvh, so it does not resize when a phone's address bar slides away)
     new ResizeObserver(([e]) => field.resize(Math.round(e.contentRect.width), Math.round(e.contentRect.height))).observe(cv);
 
@@ -32,7 +32,7 @@
       const svc = page(document.querySelector('.services')), res = page(document.getElementById('research')), tes = page(document.getElementById('testimonials'));
       if (!hero || !intro || !stat || !svc || !res || !tes) return;
       const heroEnd = hero.top + hero.h - vh, end = document.documentElement.scrollHeight;
-      const k: [number, number, number][] = [[0, 0, 1], [heroEnd + vh / 2, 0, 1], [stat.top + stat.h / 2, 0.45, 0.6], [svc.top + svc.h / 2, 1, 0.62], [res.top + res.h / 2, 2, 0.7], [tes.top + vh * 0.3, 3, 0.2], [Math.max(end, tes.top + vh), 3, 0.1]];
+      const k: [number, number, number][] = [[0, 0, 1], [heroEnd + vh / 2, 0, 1], [stat.top + stat.h / 2, 0.45, 0.6], [svc.top + svc.h / 2, 1, 0.8], [res.top + res.h / 2, 2, 0.85], [tes.top + vh * 0.3, 3, 0.2], [Math.max(end, tes.top + vh), 3, 0.1]];
       field.setAnchors({ y: k.map((a) => a[0]), s: k.map((a) => a[1]), a: k.map((a) => a[2]), light: [[intro.top, intro.top + intro.h]], heroEnd });
     };
     anchors();
