@@ -1,20 +1,67 @@
 ---
+// Served by Vercel with a real HTTP 404 for any address that has no file. The URL the visitor
+// requested is kept (no redirect). Utility page: noindex here, excluded from the sitemap in astro.config.mjs.
+// Recovery links are plain anchors, so the page works without JavaScript. No scripts, no extra fonts.
 import BaseLayout from '../layouts/BaseLayout.astro';
-import PageHeader from '../components/PageHeader.astro';
 ---
-<BaseLayout title="Page Not Found | SDA Home Choices" description="The page you're looking for could not be found. Return to the homepage or browse our services and research.">
-  <PageHeader
-    eyebrow="404"
-    title="Page not found"
-    standfirst="The page you're looking for doesn't exist or may have moved."
-  />
-  <section class="section"><div class="prose">
-    <p>Check the address, or try one of these instead:</p>
-    <ul>
-      <li><a href="/">Homepage</a></li>
-      <li><a href="/our-services-and-expertise/">Services</a></li>
-      <li><a href="/research/">Research</a></li>
-      <li><a href="/contact-us/">Contact us</a></li>
-    </ul>
-  </div></section>
+<BaseLayout
+  title="Page not found | SDA Home Choices"
+  description="The page may have moved, or the address may be incorrect."
+  noindex
+>
+  <section class="nf">
+    <div class="wrap nf-grid">
+      <div class="nf-copy">
+        <p class="nf-code">404</p>
+        <h1 class="nf-title">Page not found.</h1>
+        <p class="nf-lead">The page may have moved, or the address may be incorrect.</p>
+        <div class="actions nf-actions">
+          <a class="btn b1" href="/">Back to home</a>
+          <a class="btn b2" href="/opportunities/">Browse listings</a>
+        </div>
+        <p class="nf-more"><a href="/research/">Explore SDAHC Research</a></p>
+      </div>
+      <svg class="nf-art" viewBox="0 0 320 320" aria-hidden="true" focusable="false">
+        <g class="nf-grid-dots">
+          <circle cx="40" cy="40" r="2" /><circle cx="120" cy="40" r="2" /><circle cx="200" cy="40" r="2" /><circle cx="280" cy="40" r="2" />
+          <circle cx="40" cy="120" r="2" /><circle cx="120" cy="120" r="2" /><circle cx="200" cy="120" r="2" /><circle cx="280" cy="120" r="2" />
+          <circle cx="40" cy="200" r="2" /><circle cx="120" cy="200" r="2" /><circle cx="200" cy="200" r="2" /><circle cx="280" cy="200" r="2" />
+          <circle cx="40" cy="280" r="2" /><circle cx="120" cy="280" r="2" /><circle cx="200" cy="280" r="2" /><circle cx="280" cy="280" r="2" />
+        </g>
+        <path class="nf-link" d="M40 280 L120 200 L200 120" />
+        <path class="nf-link nf-link-gap" d="M200 120 L280 40" />
+        <circle class="nf-node" cx="40" cy="280" r="9" />
+        <circle class="nf-node" cx="120" cy="200" r="9" />
+        <circle class="nf-node" cx="200" cy="120" r="9" />
+        <circle class="nf-node-end" cx="280" cy="40" r="11" />
+      </svg>
+    </div>
+  </section>
 </BaseLayout>
+
+<style>
+.nf{min-height:100svh;display:flex;align-items:center;padding:calc(110px + var(--nav-top)) 0 80px;background:radial-gradient(900px 520px at 80% 20%,rgba(4,118,217,.14),transparent 60%),var(--navy)}
+.nf-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center;width:100%}
+.nf-code{font-family:var(--climate-local);font-size:clamp(88px,17vw,210px);line-height:.95;margin:0;color:var(--sky);letter-spacing:.01em}
+.nf-title{font-family:var(--serif);font-weight:600;color:#fff;font-size:clamp(34px,5vw,56px);line-height:1.06;letter-spacing:-.01em;margin:18px 0 0}
+.nf-lead{font-family:var(--sans);color:var(--pale);font-size:clamp(17px,2vw,21px);line-height:1.5;max-width:44ch;margin:18px 0 0}
+.nf-actions{margin-top:32px}
+.nf-more{margin:28px 0 0;font-family:var(--sans);font-size:16px}
+.nf-more a{color:var(--ice);text-underline-offset:4px;padding:6px 0;display:inline-block}
+.nf-more a:hover{color:#fff}
+.nf :is(a.btn,.nf-more a):focus-visible{outline:3px solid var(--ice);outline-offset:3px}
+.nf-art{width:100%;max-width:360px;justify-self:center;height:auto}
+.nf-grid-dots circle{fill:var(--slate)}
+.nf-link{fill:none;stroke:var(--blue);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.nf-link-gap{stroke:var(--pale);stroke-width:2;stroke-dasharray:2 10}
+.nf-node{fill:var(--navy);stroke:var(--blue);stroke-width:3}
+.nf-node-end{fill:none;stroke:var(--pale);stroke-width:2;stroke-dasharray:3 5}
+@media (max-width:820px){
+  .nf{min-height:0;padding:calc(96px + var(--nav-top)) 0 64px}
+  .nf-grid{grid-template-columns:1fr;gap:36px}
+  .nf-art{max-width:240px;justify-self:start}
+}
+@media (max-width:480px){
+  .nf-actions .btn{flex:1 1 100%;text-align:center}
+}
+</style>
