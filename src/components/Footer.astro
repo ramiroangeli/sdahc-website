@@ -6,7 +6,7 @@ import { PHONE } from '../data/seo';
 const tel = `tel:${PHONE.replace(/\s/g, '')}`;
 ---
 <footer><div class="wrap">
-  <!-- DOM order is the reading, keyboard and mobile order: Legal, Contact, SDAHC Research, Coverage, Explore, Specialisation. -->
+  <!-- DOM order is the reading, keyboard and mobile order: Legal, Contact, SDAHC Research, Specialisation, Coverage, Explore. -->
   <div class="frow">
     <div class="fcol fcol-legal"><b>Legal</b><ul><li><a href="/privacy-policy/">Privacy policy</a></li><li><a href="/terms-of-use/">Terms of Use</a></li><li><a href="/accessibility/">Accessibility</a></li></ul></div>
     <div class="fcol fcol-contact"><b>Contact</b><ul><li><a href="/contact-us/">Get in touch</a></li><li><a href={tel}>{PHONE}</a></li></ul></div>
@@ -15,9 +15,9 @@ const tel = `tel:${PHONE.replace(/\s/g, '')}`;
       <li><a href="/research/sda-administration-report-2026/">SDA Administration &amp; Special Situations Report</a></li>
       <li><a href="/research/sda-provider-report-2026/">SDA Providers Report</a></li>
     </ul></div>
-    <div class="fcol fcol-coverage"><b>Coverage</b><ul><li>QLD</li><li>VIC</li><li>NT</li><li>Australia-wide</li></ul></div>
-    <div class="fcol fcol-explore"><b>Explore</b><ul><li><a href="/company-brain/">Company Brain</a></li></ul></div>
     <div class="fcol fcol-spec"><b>Specialisation</b><ul><li>Specialist Disability</li><li>Accommodation</li></ul></div>
+    <div class="fcol fcol-coverage"><b>Coverage</b><ul><li>Australia-wide</li></ul></div>
+    <div class="fcol fcol-explore"><b>Explore</b><ul><li><a href="/company-brain/">Company Brain</a></li></ul></div>
   </div>
   <div class="falliance">
     <span class="alliance-chip">
