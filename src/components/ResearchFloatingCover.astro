@@ -36,8 +36,8 @@
 import '../styles/research-tokens.css';
 import { REPORTS } from '../data/research-reports';
 
-interface Props { id: string; href?: string; caption?: boolean }
-const { id, href = '#access', caption = false } = Astro.props;
+interface Props { id: string; href?: string; caption?: boolean; description?: string; priority?: boolean }
+const { id, href = '#access', caption = false, description, priority = true } = Astro.props;
 const report = REPORTS[id];
 if (!report) throw new Error(`ResearchFloatingCover: unknown report id "${id}"`);
 
@@ -54,13 +54,15 @@ const ctaLabel = report.mode === 'preregistration' ? 'Register your interest' : 
       alt={report.cover.alt}
       width={report.cover.width}
       height={report.cover.height}
-      fetchpriority="high"
+      fetchpriority={priority ? 'high' : undefined}
+      loading={priority ? undefined : 'lazy'}
     />
   </picture>
   {caption && (
     <span class="rfc-caption">
       <span class="rfc-meta"><span class={`rfc-status rfc-status-${report.status}`}>{statusLabel}</span></span>
       <span class="rfc-title">{report.title}</span>
+      {description && <span class="rfc-desc">{description}</span>}
       <span class="rfc-cta">{ctaLabel} <span aria-hidden="true">&rarr;</span></span>
     </span>
   )}
@@ -73,11 +75,13 @@ const ctaLabel = report.mode === 'preregistration' ? 'Register your interest' : 
 .rfc-captioned{flex-direction:column;align-items:center;text-align:center}
 .rfc-captioned:focus-visible{outline-color:var(--r-signal-deep)}
 .rfc-caption{margin-top:26px;display:flex;flex-direction:column;align-items:center;gap:9px;max-width:24ch}
+.rfc-caption:has(.rfc-desc){max-width:30ch}
 .rfc-meta{display:flex}
 .rfc-status{font-family:var(--r-font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:999px}
 .rfc-status-published{color:var(--r-signal-deep);background:var(--r-signal-tint)}
 .rfc-status-coming-soon{color:var(--r-wattle-deep);background:var(--r-wattle-tint)}
 .rfc-title{font-family:var(--r-font-display);font-weight:700;font-stretch:90%;color:var(--r-midnight-ink);font-size:17px;line-height:1.25;margin:0}
+.rfc-desc{font-family:var(--r-font-body);font-size:15px;line-height:1.5;color:var(--r-graphite);min-height:6em}
 .rfc-cta{font-family:var(--r-font-mono);font-size:12.5px;font-weight:600;letter-spacing:.04em;color:var(--r-signal-deep)}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
   .rfc-captioned:hover .rfc-cta{text-decoration:underline;text-underline-offset:3px}
