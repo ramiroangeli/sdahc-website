@@ -16,7 +16,7 @@
 </div></div>
 <style>
 .herowrap{position:relative;height:320vh}
-.stage{position:sticky;top:0;height:100vh;overflow:hidden;display:grid;place-items:center}
+.stage{position:sticky;z-index:2;top:0;height:100vh;overflow:hidden;display:grid;place-items:center}
 #heroGlow{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .35s;mix-blend-mode:screen;background:radial-gradient(340px circle at var(--mx,50%) var(--my,42%),rgba(4,118,217,.30),rgba(4,118,217,0) 62%)}
 #heromap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:898/816;width:min(72vh,720px);height:auto;overflow:visible;filter:drop-shadow(0 0 40px rgba(4,118,217,.18))}
 #heromap .hs path{fill:var(--mapfill);stroke:var(--blue);stroke-width:1.1}

@@ -1,0 +1,73 @@
+---
+// Home-only background: a field of small lit spheres that follows the pointer and changes distribution as the Home is scrolled
+// (geometry and drawing in src/scripts/particle-field.ts). Decorative: aria-hidden, behind the content, never captures a click.
+// It starts when the browser is idle after load, sleeps when nothing changes, and is a still composition under prefers-reduced-motion,
+// without canvas, or when the visitor pauses it. Without any of this the Home keeps its plain navy background.
+---
+<canvas class="particle-field" aria-hidden="true" data-particle-field></canvas>
+<button type="button" class="particle-pause" data-particle-pause hidden aria-label="Pause background animation"><svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg><svg class="i-play" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 2.8v10.4L13 8z"/></svg></button>
+
+<script>
+  import { createParticleField } from '../scripts/particle-field';
+  const css = getComputedStyle(document.documentElement);
+  const v = (n: string) => css.getPropertyValue(n).trim();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-particle-field]');
+  const btn = document.querySelector<HTMLButtonElement>('button[data-particle-pause]');
+  const KEY = 'sdahc-bg-paused';
+  const idle = (fn: () => void) => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 1500));
+  const afterLoad = (fn: () => void) => (document.readyState === 'complete' ? fn() : addEventListener('load', fn, { once: true }));
+
+  const setup = (cv: HTMLCanvasElement) => {
+    if (!cv.getContext) return;
+    const field = createParticleField(cv, { blue: v('--blue'), sky: v('--sky'), ice: v('--ice'), white: v('--white'), navy: v('--navy') }, { animate: !reduce, touch });
+    // the canvas is the viewport (lvh, so it does not resize when a phone's address bar slides away)
+    new ResizeObserver(([e]) => field.resize(Math.round(e.contentRect.width), Math.round(e.contentRect.height))).observe(cv);
+
+    // scroll keyframes from the real sections: cloud (hero), currents (services), clusters (research), quiet drift (the rest)
+    const page = (el: Element | null) => { if (!el) return null; const r = el.getBoundingClientRect(); return { top: r.top + scrollY, h: r.height }; };
+    const anchors = () => {
+      const vh = cv.clientHeight, hero = page(document.getElementById('hero')), intro = page(document.querySelector('.intro')), stat = page(document.querySelector('.statband'));
+      const svc = page(document.querySelector('.services')), res = page(document.getElementById('research')), tes = page(document.getElementById('testimonials')), cta = page(document.querySelector('.cta')), foot = page(document.querySelector('footer'));
+      if (!hero || !intro || !stat || !svc || !res || !tes || !cta) return;
+      const heroEnd = hero.top + hero.h - vh, end = document.documentElement.scrollHeight;
+      const k: [number, number, number][] = [[0, 0, 1], [heroEnd + vh / 2, 0, 1], [stat.top + stat.h / 2, 0.45, 0.6], [svc.top + svc.h / 2, 1, 0.8], [res.top + res.h / 2, 2, 0.85], [tes.top + tes.h / 2, 3, 0.8], [cta.top + cta.h / 2, 4, 0.8], [Math.max(end, cta.top + cta.h), 4, 0.8]];
+      field.setAnchors({ y: k.map((a) => a[0]), s: k.map((a) => a[1]), a: k.map((a) => a[2]), light: foot ? [[intro.top, intro.top + intro.h, 1], [foot.top, foot.top + foot.h, 0.85]] : [[intro.top, intro.top + intro.h, 1]], heroEnd });
+    };
+    anchors();
+    let t = 0; const ro = new ResizeObserver(() => { clearTimeout(t); t = window.setTimeout(anchors, 150); }); ro.observe(document.body);
+    addEventListener('pagehide', () => ro.disconnect());
+
+    // discreet pause control: stops the continuous motion and the pointer reaction, keeps a still composition that still follows the scroll
+    if (btn && !reduce) {
+      const apply = (p: boolean) => { field.setPaused(p); btn.setAttribute('aria-label', p ? 'Play background animation' : 'Pause background animation'); btn.classList.toggle('paused', p); };
+      let saved = false; try { saved = localStorage.getItem(KEY) === '1'; } catch {}
+      btn.hidden = false; apply(saved);
+      btn.addEventListener('click', () => { const p = !btn.classList.contains('paused'); apply(p); try { localStorage.setItem(KEY, p ? '1' : '0'); } catch {} });
+      field.onAutoPause(() => apply(true));   // the field gave up animating on a slow device: show it as paused
+    }
+  };
+
+  // any failure leaves the plain navy background: the content never depends on the field
+  if (canvas) afterLoad(() => idle(() => { try { setup(canvas); } catch { canvas.hidden = true; if (btn) btn.hidden = true; } }));
+</script>
+
+<style>
+.particle-field{position:fixed;top:0;left:0;width:100%;height:100vh;height:100lvh;z-index:1;pointer-events:none}
+.particle-pause{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50;width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:50%;cursor:pointer;color:var(--white);background:color-mix(in srgb,var(--navy) 62%,transparent);border:1px solid color-mix(in srgb,var(--pale) 38%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:.72;transition:opacity .2s,border-color .2s}
+.particle-pause[hidden]{display:none}
+.particle-pause:hover,.particle-pause:focus-visible{opacity:1;border-color:var(--ice)}
+.particle-pause:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+.particle-pause svg{width:16px;height:16px;fill:currentColor}
+.particle-pause .i-play{display:none}
+.particle-pause.paused .i-pause{display:none}
+.particle-pause.paused .i-play{display:block}
+</style>
+
+<!-- Home only (this component is only used here): the field sits over the section backgrounds and under their content. Testimonials is an isolated
+     stacking context that is also used on another page, so it is raised here instead of in its own file; its background was the page navy anyway. -->
+<style is:global>
+main .testimonials.bg-grain{position:relative;z-index:2;background:transparent}
+main .cta .wrap{position:relative;z-index:2}
+</style>
