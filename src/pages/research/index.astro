@@ -192,7 +192,8 @@ const states = [
 .rhub-publications{padding-top:28px;padding-bottom:64px;background:var(--r-grad-paper-field);color:var(--r-graphite)}
 .rhub-pub-eyebrow{margin-bottom:34px}
 .rhub-showcase{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;align-items:start}
-.rhub-showcase :global(.rfc img){max-width:236px}
+/* definite width: a lazy cover that has not loaded yet would otherwise collapse inside the shrink-to-fit link and push its caption down on load */
+.rhub-showcase :global(.rfc img){width:236px;max-width:100%}
 .rhub-showcase :global(.rfc-caption){max-width:32ch}
 
 .rhub-explore,.rhub-states,.rhub-method{color:var(--r-graphite)}
