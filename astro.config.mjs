@@ -19,7 +19,7 @@ const listingDates = Object.fromEntries(readdirSync(listingDir).filter((f) => f.
 }));
 
 // Utility pages that should never appear in the sitemap (they are also marked noindex).
-const EXCLUDED = ['/thank-you/'];
+const EXCLUDED = ['/thank-you/', '/404/'];
 
 // Local draft preview only (npm run dev:preview): serves .local-preview/media/ at /__local-preview__/.
 // It exists only on the dev server and only with LISTINGS_LOCAL_PREVIEW=1, so it is not part of any build.
