@@ -29,11 +29,11 @@
     const page = (el: Element | null) => { if (!el) return null; const r = el.getBoundingClientRect(); return { top: r.top + scrollY, h: r.height }; };
     const anchors = () => {
       const vh = cv.clientHeight, hero = page(document.getElementById('hero')), intro = page(document.querySelector('.intro')), stat = page(document.querySelector('.statband'));
-      const svc = page(document.querySelector('.services')), res = page(document.getElementById('research')), tes = page(document.getElementById('testimonials'));
-      if (!hero || !intro || !stat || !svc || !res || !tes) return;
+      const svc = page(document.querySelector('.services')), res = page(document.getElementById('research')), tes = page(document.getElementById('testimonials')), cta = page(document.querySelector('.cta')), foot = page(document.querySelector('footer'));
+      if (!hero || !intro || !stat || !svc || !res || !tes || !cta) return;
       const heroEnd = hero.top + hero.h - vh, end = document.documentElement.scrollHeight;
-      const k: [number, number, number][] = [[0, 0, 1], [heroEnd + vh / 2, 0, 1], [stat.top + stat.h / 2, 0.45, 0.6], [svc.top + svc.h / 2, 1, 0.8], [res.top + res.h / 2, 2, 0.85], [tes.top + vh * 0.3, 3, 0.2], [Math.max(end, tes.top + vh), 3, 0.1]];
-      field.setAnchors({ y: k.map((a) => a[0]), s: k.map((a) => a[1]), a: k.map((a) => a[2]), light: [[intro.top, intro.top + intro.h]], heroEnd });
+      const k: [number, number, number][] = [[0, 0, 1], [heroEnd + vh / 2, 0, 1], [stat.top + stat.h / 2, 0.45, 0.6], [svc.top + svc.h / 2, 1, 0.8], [res.top + res.h / 2, 2, 0.85], [tes.top + tes.h / 2, 3, 0.8], [cta.top + cta.h / 2, 4, 0.8], [Math.max(end, cta.top + cta.h), 4, 0.8]];
+      field.setAnchors({ y: k.map((a) => a[0]), s: k.map((a) => a[1]), a: k.map((a) => a[2]), light: foot ? [[intro.top, intro.top + intro.h, 1], [foot.top, foot.top + foot.h, 0.85]] : [[intro.top, intro.top + intro.h, 1]], heroEnd });
     };
     anchors();
     let t = 0; const ro = new ResizeObserver(() => { clearTimeout(t); t = window.setTimeout(anchors, 150); }); ro.observe(document.body);
@@ -63,4 +63,11 @@
 .particle-pause .i-play{display:none}
 .particle-pause.paused .i-pause{display:none}
 .particle-pause.paused .i-play{display:block}
+</style>
+
+<!-- Home only (this component is only used here): the field sits over the section backgrounds and under their content. Testimonials is an isolated
+     stacking context that is also used on another page, so it is raised here instead of in its own file; its background was the page navy anyway. -->
+<style is:global>
+main .testimonials.bg-grain{position:relative;z-index:2;background:transparent}
+main .cta .wrap{position:relative;z-index:2}
 </style>

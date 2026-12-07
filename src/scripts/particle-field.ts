@@ -34,7 +34,7 @@ function nodeSprite(color: number[]) {
 }
 
 /** Scroll keyframes (page y -> morph state s, 0 network, 1 flows, 2 structure, 3 quiet; and intensity a). Built from the page's sections. */
-export interface Anchors { y: number[]; s: number[]; a: number[]; light: [number, number][]; heroEnd: number }
+export interface Anchors { y: number[]; s: number[]; a: number[]; light: [number, number, number][]; heroEnd: number }
 
 export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColors, opts: FieldOptions) {
   const { animate, touch } = opts;
@@ -48,12 +48,13 @@ export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColo
 
   // ---- node data (flat typed arrays) ------------------------------------------------------------------------------------------------------------
   let N = 0, E = 0;
+  let ox0!: Float32Array, oy0!: Float32Array, au!: Float32Array, ao!: Float32Array, rg!: Float32Array, rr!: Float32Array, bl!: Int8Array, arc!: Uint8Array, ri!: Uint8Array, hubF!: Uint8Array;
   let z!: Float32Array, ax!: Float32Array, ay!: Float32Array, bu!: Float32Array, bd!: Float32Array, lx!: Float32Array, ly!: Float32Array, kind!: Uint8Array, band!: Uint8Array, cl!: Uint8Array;
   let ph!: Float32Array, ph2!: Float32Array, sz!: Float32Array, al!: Float32Array, ox!: Float32Array, oy!: Float32Array, vx!: Float32Array, vy!: Float32Array;
   let X!: Float32Array, Y!: Float32Array, NR!: Float32Array, NA!: Float32Array, flash!: Float32Array;     // per frame: position, radius, alpha, arrival flash
   let ei!: Uint16Array, ej!: Uint16Array, em!: Uint8Array, eb!: Float32Array, el!: Float32Array, ew!: Float32Array;   // edges: ends, state mask, bend, longest length, visibility
   let adjS!: Uint16Array, adjL!: Uint16Array;                                                              // edges of each node (CSR)
-  const BANDS = 4, CLUSTERS = 6, MAX_DEG = 4;
+  const BANDS = 4, CLUSTERS = 6, MAX_DEG = 5;
   // groups sit in the margins and under the content (the map and the figures are opaque), so the structure stays readable
   const clusterAt = [[0.07, 0.3], [0.93, 0.3], [0.07, 0.74], [0.93, 0.72], [0.36, 0.93], [0.64, 0.93]];
   const hubLinks = [[0, 2], [1, 3], [2, 4], [3, 5], [4, 5]];                               // clusters talk to their neighbours
@@ -64,77 +65,112 @@ export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColo
   // per-frame inputs of the layout: depth travel and time (zero when the connections are chosen)
   let parV = 0, ttV = 0;
 
-  /** Position target of node i for a state (px), plus depth, size and alpha factors. */
+  // slow, bounded, per-group motion (computed once per frame, not per node): groups open and close, drift, sway and rotate, so every composition keeps evolving
+  const NB = 7, gX = new Float32Array(NB), gY = new Float32Array(NB), gS = new Float32Array(NB), cR = new Float32Array(CLUSTERS), cS = new Float32Array(CLUSTERS), cK = new Float32Array(CLUSTERS), cC = new Float32Array(CLUSTERS);
+  let blobs: { x: number; y: number }[] = [];
+  const groupsAt = (t: number) => {
+    for (let k = 0; k < NB; k++) { gX[k] = blobs[k].x + 0.05 * Math.sin(t * 0.13 + k * 1.7); gY[k] = blobs[k].y + 0.055 * Math.cos(t * 0.1 + k * 2.3); gS[k] = 1 + 0.2 * Math.sin(t * 0.09 + k); }
+    for (let k = 0; k < CLUSTERS; k++) { const r = 0.5 * Math.sin(t * 0.11 + k * 1.3); cR[k] = r; cS[k] = 1 + 0.2 * Math.sin(t * 0.09 + k * 0.8); cK[k] = Math.cos(r); cC[k] = Math.sin(r); }
+  };
+
+  /** Position target of node i for a state (px), plus depth, size and alpha factors.
+   *  0 network with depth, 1 flows, 2 connected groups, 3 wide arcs around the content, 4 a connected ring composition around the call to action. */
   const put = (i: number, state: number, o: Float64Array) => {
     const zi = z[i]; let x: number, y: number, zs = zi, ss = 1, as = 1;
-    if (state === 0) { x = ax[i] * w; y = ay[i] * h - parV * 0.34 * h * (0.15 + zi); }
-    else if (state === 1) {
+    if (state === 0) {
+      const k = bl[i];
+      if (k >= 0) { x = (gX[k] + ox0[i] * gS[k]) * w; y = (gY[k] + oy0[i] * gS[k]) * h - parV * 0.34 * h * (0.15 + zi); }
+      else { x = (ax[i] + 0.03 * Math.sin(ttV * 0.07 + ph[i])) * w; y = (ay[i] + 0.03 * Math.cos(ttV * 0.06 + ph2[i])) * h - parV * 0.34 * h * (0.15 + zi); }
+    } else if (state === 1) {
       const b = band[i], u = ((bu[i] + ttV * 0.012 * (0.75 + 0.16 * b)) % 1.18 + 1.18) % 1.18 - 0.09;   // one speed per band: neighbours stay neighbours
-      const bc = 0.17 + b * 0.22 + (u - 0.5) * -0.2 + Math.sin(u * 5.2 + b * 1.7 + ttV * 0.25) * 0.045;
+      const bc = 0.17 + b * 0.22 * (1 + 0.1 * Math.sin(ttV * 0.1 + b)) + (u - 0.5) * -0.2 + Math.sin(u * 5.2 + b * 1.7 + ttV * 0.25) * (0.045 + 0.025 * Math.sin(ttV * 0.11 + b)) + 0.03 * Math.sin(ttV * 0.07 + b * 2);
       x = u * w; y = (bc + bd[i]) * h; zs = 0.25 + zi * 0.6; ss = 0.9;
     } else if (state === 2) {
-      const c = clusterAt[cl[i]], j = clusterJit[cl[i]], gap = 17 * scale * (0.75 + 0.5 * Math.min(1, h / 700));
-      x = (c[0] + j[0]) * w + lx[i] * gap + Math.sin(ttV * 0.35 + ph[i]) * 2; y = (c[1] + j[1]) * h + ly[i] * gap + Math.cos(ttV * 0.3 + ph2[i]) * 2; zs = 0.5 + (zi - 0.5) * 0.45; ss = 0.85; as = 0.95;
-    } else { const e = ax[i] < 0.5 ? ax[i] * 0.34 : 1 - (1 - ax[i]) * 0.34; x = e * w; y = (ay[i] % 1.2) * h; ss = 0.8; as = 0.55; }
+      const k = cl[i], c = clusterAt[k], j = clusterJit[k], gap = 17 * scale * (0.75 + 0.5 * Math.min(1, h / 700)) * cS[k];
+      x = (c[0] + j[0] + 0.02 * Math.sin(ttV * 0.08 + k)) * w + (lx[i] * cK[k] - ly[i] * cC[k]) * gap; y = (c[1] + j[1] + 0.02 * Math.cos(ttV * 0.07 + k)) * h + (lx[i] * cC[k] + ly[i] * cK[k]) * gap; zs = 0.5 + (zi - 0.5) * 0.45; ss = 0.85; as = 0.95;
+    } else if (state === 3) {
+      const b = arc[i], u = ((au[i] + ttV * 0.006 * (b % 2 ? -1 : 1)) % 1 + 1) % 1, sw = 1 + 0.25 * Math.sin(ttV * 0.1 + b * 1.9), o2 = ao[i] * (1 + 0.3 * Math.sin(ttV * 0.12 + b));
+      if (b === 0) { x = 0.05 + 0.08 * sw * Math.sin(Math.PI * u) + o2; y = -0.05 + u * 1.12; }
+      else if (b === 1) { x = 0.95 - 0.08 * sw * Math.sin(Math.PI * u) - o2; y = -0.05 + u * 1.12; }
+      else if (b === 2) { x = -0.05 + u * 1.1; y = 0.97 - 0.07 * sw * Math.sin(Math.PI * u) + o2; }
+      else if (b === 3) { x = -0.05 + u * 1.1; y = 0.05 + 0.06 * sw * Math.sin(Math.PI * u) - o2; }
+      else { x = -0.05 + u * 1.1; y = 0.92 - 0.8 * Math.pow(Math.sin(Math.PI * u * 0.5 + 0.05), 1.6) * sw + o2 * 1.5; }                // a long diagonal arc across the section
+      x *= w; y *= h; zs = 0.45 + zi * 0.45; ss = 0.9; as = 0.95;
+    } else {
+      const outer = ri[i] === 0, th = rg[i] + (outer ? 0.32 : -0.38) * Math.sin(ttV * (outer ? 0.08 : 0.09) + 1), bre = 1 + 0.06 * Math.sin(ttV * 0.07 + (outer ? 0 : 2));
+      const rx = (outer ? 0.47 : 0.3) * bre + rr[i], ry = (outer ? 0.5 : 0.32) * bre + rr[i] * 1.2;
+      x = (0.5 + rx * Math.cos(th)) * w; y = (0.5 + ry * Math.sin(th)) * h; zs = 0.45 + zi * 0.45; ss = 0.9; as = 0.95;
+    }
     o[0] = x; o[1] = y; o[2] = zs; o[3] = ss; o[4] = as;
   };
 
   const build = () => {
     const mobile = w < 700; N = mobile ? (opts.mobile ?? 120) : (opts.desktop ?? 340);
     const f = () => new Float32Array(N);
-    [z, ax, ay, bu, bd, lx, ly, ph, ph2, sz, al, ox, oy, vx, vy, X, Y, NR, NA, flash] = [f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f()];
-    kind = new Uint8Array(N); band = new Uint8Array(N); cl = new Uint8Array(N);
+    [z, ax, ay, bu, bd, lx, ly, ph, ph2, sz, al, ox, oy, vx, vy, X, Y, NR, NA, flash, ox0, oy0, au, ao, rg, rr] = [f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f(), f()];
+    kind = new Uint8Array(N); band = new Uint8Array(N); cl = new Uint8Array(N); bl = new Int8Array(N); arc = new Uint8Array(N); ri = new Uint8Array(N); hubF = new Uint8Array(N);
     // zones of different density with empty spaces between them: most nodes gather around a few random centres, the rest are scattered
-    const blobs = Array.from({ length: 7 }, () => ({ x: 0.08 + rand() * 0.84, y: 0.05 + rand() * 1.1, sx: 0.06 + rand() * 0.1, sy: 0.07 + rand() * 0.12 }));
+    blobs = Array.from({ length: NB }, () => ({ x: 0.08 + rand() * 0.84, y: 0.05 + rand() * 1.1 }));
+    const bs = blobs.map(() => ({ sx: 0.06 + rand() * 0.1, sy: 0.07 + rand() * 0.12 }));
     const gauss = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(TAU * rand());
-    const perCluster = new Array(CLUSTERS).fill(0);
+    const perCluster = new Array(CLUSTERS).fill(0), perArc = new Array(5).fill(0), perRing = [0, 0];
     for (let i = 0; i < N; i++) {
       const d = Math.pow(rand(), 1.3); z[i] = d;                                                          // mostly far, a few near
-      if (rand() < 0.7) { const b = blobs[Math.floor(rand() * blobs.length)]; ax[i] = clamp(b.x + gauss() * b.sx, -0.08, 1.08); ay[i] = clamp(b.y + gauss() * b.sy, -0.08, 1.3); }
-      else { ax[i] = -0.08 + rand() * 1.16; ay[i] = -0.08 + rand() * 1.38; }
+      if (rand() < 0.7) { const k = Math.floor(rand() * NB); bl[i] = k; ox0[i] = gauss() * bs[k].sx; oy0[i] = gauss() * bs[k].sy; ax[i] = blobs[k].x + ox0[i]; ay[i] = blobs[k].y + oy0[i]; }
+      else { bl[i] = -1; ax[i] = -0.08 + rand() * 1.16; ay[i] = -0.08 + rand() * 1.38; }
       band[i] = Math.floor(rand() * BANDS); bu[i] = rand(); bd[i] = (rand() - 0.5) * (rand() < 0.75 ? 0.034 : 0.18);   // flows: a thin core with some strays
       kind[i] = Math.floor(rand() * palette.length);
       const k = i % CLUSTERS; cl[i] = k; const n = perCluster[k]++, ang = n * 2.39996 + (rand() - 0.5) * 0.7, rad = Math.sqrt(n + 0.6) * (0.8 + rand() * 0.4);
       lx[i] = Math.cos(ang) * rad; ly[i] = Math.sin(ang) * rad; if (n === 0) hubOf[k] = i;                // a loose spiral, not a grid; the first node of each group is its hub
+      const a5 = i % 5; arc[i] = a5; au[i] = (perArc[a5]++ + rand() * 0.8) / Math.max(1, N / 5); ao[i] = (rand() < 0.7 ? (rand() - 0.5) * 0.014 : (rand() - 0.5) * 0.13);   // arcs: a thin body with side branches
+      const r2 = rand() < 0.58 ? 0 : 1; ri[i] = r2; rg[i] = (perRing[r2]++ + rand() * 0.7) / (N * (r2 === 0 ? 0.58 : 0.42)) * TAU; rr[i] = rand() < 0.62 ? (rand() - 0.5) * 0.022 : (rand() - 0.5) * 0.16;
       ph[i] = rand() * TAU; ph2[i] = rand() * TAU;
-      const hub = rand() < 0.09 || n === 0;                                                                // a few main nodes, slightly larger
+      const hub = rand() < 0.09 || n === 0; hubF[i] = hub ? 1 : 0;                                         // a few main nodes, slightly larger
       sz[i] = hub ? lerp(3.8, 5.8, rand()) : lerp(1.1, 2.6, Math.pow(rand(), 1.6)); al[i] = lerp(0.5, 1, d) * (hub ? 1 : 0.92);
     }
     buildEdges();
   };
 
-  /** Connections: for every state, each node is joined to its nearest neighbours (spatial grid, longest length and degree limited). An edge that
-   *  serves several states keeps all of them in its mask. Each state's edges fade in as the scroll reaches that state. */
+  /** Connections: for every state each node is joined to its nearest neighbours (spatial grid, longest length and degree limited), plus a few long
+   *  links between main nodes. An edge that serves several states keeps all of them in its mask. Each state's edges fade in as the scroll reaches
+   *  that state, so the network reorganises without any connection being created or removed at run time. */
   const buildEdges = () => {
     const pos = new Float64Array(5), px = new Float32Array(N), py = new Float32Array(N), deg = new Uint8Array(N);
     const keys = new Map<number, number>(); const I: number[] = [], J: number[] = [], M: number[] = [], L: number[] = [], B: number[] = [];
-    parV = 0; ttV = 0;
-    const base = 130 * scale * (w < 700 ? 1.5 : 1);
-    const add = (a: number, b: number, state: number, len: number) => {
+    parV = 0; ttV = 0; groupsAt(0);
+    const mobile = w < 700, base = 130 * scale * (mobile ? 1.5 : 1);
+    const add = (a: number, b: number, state: number, len: number, maxDeg: number) => {
       const i = Math.min(a, b), j = Math.max(a, b), key = i * N + j, hit = keys.get(key);
       if (hit !== undefined) { M[hit] |= 1 << state; L[hit] = Math.max(L[hit], len); return; }
-      if (deg[i] >= MAX_DEG || deg[j] >= MAX_DEG) return;
+      if (deg[i] >= maxDeg || deg[j] >= maxDeg) return;
       deg[i]++; deg[j]++; keys.set(key, I.length); I.push(i); J.push(j); M.push(1 << state); L.push(len); B.push((rand() - 0.5) * 0.36);
     };
-    for (const [a, b] of hubLinks) add(hubOf[a], hubOf[b], 2, base * 6);                                      // structure: groups connected to each other (first, so their degree is never used up)
-    for (let state = 0; state < 3; state++) {
-      for (let i = 0; i < N; i++) { put(i, state, pos); px[i] = pos[0]; py[i] = pos[1]; }
-      const maxLen = state === 1 ? base * 1.5 : state === 2 ? base * 0.9 : base, cell = maxLen, cols = Math.ceil((w + 2 * cell) / cell) + 1, grid = new Map<number, number[]>();
+    /** nearest neighbours through a grid (no all-pairs comparison); `ok` restricts who may be joined */
+    const link = (state: number, K: number, maxLen: number, ok: (i: number, j: number) => boolean, only?: (i: number) => boolean, maxDeg = MAX_DEG) => {
+      const cell = maxLen, cols = Math.ceil((w + 2 * cell) / cell) + 1, grid = new Map<number, number[]>();
       const cellOf = (x: number, y: number) => Math.floor((x + cell) / cell) + Math.floor((y + cell) / cell) * cols;
-      for (let i = 0; i < N; i++) { const k = cellOf(px[i], py[i]); (grid.get(k) ?? grid.set(k, []).get(k)!).push(i); }
-      const K = state === 0 ? 2 : state === 1 ? 2 : 3;
+      for (let i = 0; i < N; i++) { if (only && !only(i)) continue; const k = cellOf(px[i], py[i]); (grid.get(k) ?? grid.set(k, []).get(k)!).push(i); }
       for (let i = 0; i < N; i++) {
+        if (only && !only(i)) continue;
         const c0 = cellOf(px[i], py[i]), near: [number, number][] = [];
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
           const cand = grid.get(c0 + dx + dy * cols); if (!cand) continue;
-          for (const j of cand) {
-            if (j === i || (state === 1 && band[j] !== band[i]) || (state === 2 && cl[j] !== cl[i])) continue;     // flows keep to their stream, groups to their group
-            const d = Math.hypot(px[j] - px[i], py[j] - py[i]); if (d < maxLen) near.push([d, j]);
-          }
+          for (const j of cand) { if (j === i || !ok(i, j)) continue; const d = Math.hypot(px[j] - px[i], py[j] - py[i]); if (d < maxLen) near.push([d, j]); }
         }
         near.sort((p, q) => p[0] - q[0]);
-        for (let k = 0; k < Math.min(K, near.length); k++) add(i, near[k][1], state, maxLen);
+        for (let k = 0; k < Math.min(K, near.length); k++) add(i, near[k][1], state, maxLen, maxDeg);
       }
+    };
+    for (const [a, b] of hubLinks) add(hubOf[a], hubOf[b], 2, base * 6, MAX_DEG + 2);                          // groups connected to each other (first, so their degree is never used up)
+    const Kl = mobile ? 2 : 3;
+    for (let state = 0; state < 5; state++) {
+      for (let i = 0; i < N; i++) { put(i, state, pos); px[i] = pos[0]; py[i] = pos[1]; }
+      const same = state === 1 ? (i: number, j: number) => band[i] === band[j] : state === 2 ? (i: number, j: number) => cl[i] === cl[j] : state === 3 ? (i: number, j: number) => arc[i] === arc[j] : state === 4 ? (i: number, j: number) => ri[i] === ri[j] : () => true;
+      const len = state === 1 ? base * 1.5 : state === 2 ? base * 0.9 : state === 4 ? base * 1.1 : base;
+      link(state, state === 1 ? 2 : state >= 3 ? Kl + 1 : Kl, len, same);
+      if (state === 4) link(4, 2, base * 1.6, (i, j) => ri[i] !== ri[j], (i) => ri[i] === 1);                // spokes between the two rings
+      // a few long links between main nodes: the groups talk to each other
+      link(state, mobile ? 1 : 2, base * 3.4, (i, j) => hubF[j] === 1, (i) => hubF[i] === 1, MAX_DEG + 2);
     }
     E = I.length; ei = Uint16Array.from(I); ej = Uint16Array.from(J); em = Uint8Array.from(M); eb = Float32Array.from(B); el = Float32Array.from(L); ew = new Float32Array(E);
     const cnt = new Uint16Array(N + 1); for (let e = 0; e < E; e++) { cnt[ei[e] + 1]++; cnt[ej[e] + 1]++; } for (let i = 0; i < N; i++) cnt[i + 1] += cnt[i];
@@ -144,9 +180,9 @@ export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColo
   };
 
   // ---- pulses: a short light that travels along a connection, then lights the node it reaches ------------------------------------------------------
-  const MAXP = 6; let np = 0, nextSpawn = 1.2, lastMouseFire = -9;
+  const MAXP = 7; let np = 0, nextSpawn = 1.2, lastMouseFire = -9;
   const pe = new Int16Array(MAXP), pt = new Float32Array(MAXP), pdir = new Int8Array(MAXP), phop = new Uint8Array(MAXP);
-  const maxPulses = () => (w < 700 ? 3 : 5);
+  const maxPulses = () => (w < 700 ? 3 : 6);
   const startPulse = (node: number, hops: number, avoid: number) => {
     if (np >= maxPulses()) return false;
     let pick = -1, seen = 0;
@@ -168,7 +204,7 @@ export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColo
       }
     }
     if (clock >= nextSpawn && np < maxPulses()) {
-      nextSpawn = clock + 0.8 + rand() * 1.0;
+      nextSpawn = clock + 0.6 + rand() * 0.9;
       for (let t = 0; t < 8; t++) { const i = Math.floor(rand() * count); if (NA[i] > 0.25 && startPulse(i, 0, -1)) break; }
     }
     if (strength > 0.4 && clock - lastMouseFire > 1.4) { lastMouseFire = clock; const i = nearestNode(sx, sy, count); if (i >= 0) startPulse(i, 0, -1); }
@@ -188,7 +224,7 @@ export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColo
   };
 
   const hold = () => !animate || paused;
-  const A0 = new Float64Array(5), A1 = new Float64Array(5), wS = new Float32Array(3);   // scratch: nothing is allocated per node or per frame
+  const A0 = new Float64Array(5), A1 = new Float64Array(5), wS = new Float32Array(5);   // scratch: nothing is allocated per node or per frame
   const bezier = (x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, t: number, o: number[]) => { const u = 1 - t; o[0] = u * u * x0 + 2 * u * t * cx + t * t * x1; o[1] = u * u * y0 + 2 * u * t * cy + t * t * y1; };
   const pt0: number[] = [0, 0], pt1: number[] = [0, 0];
   // ---- one frame --------------------------------------------------------------------------------------------------------------------------------
@@ -201,12 +237,12 @@ export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColo
     const heroP = anchors ? clamp(scrollShown / Math.max(1, anchors.heroEnd)) : 0;            // 0 to 1 across the sticky hero
     parV = (1 - smooth(s)) * heroP;                                                            // depth travel while the hero is read
     const gx = strength * ((sx / w) - 0.5), gy = strength * ((sy / h) - 0.5);                  // whole-field drift towards the pointer side
-    const R = 250 * scale, push = 78 * scale, count = Math.floor(N * quality); ttV = animate ? clock : 0; const tt = ttV;
+    const R = 250 * scale, push = 78 * scale, count = Math.floor(N * quality); ttV = animate ? clock : 0; const tt = ttV; groupsAt(tt);
     const sF = Math.floor(s), sT = smooth(s - sF), kick = clamp(vel * 0.018, -46, 46);
     const dimK = anchors ? smooth((heroP - 0.4) / 0.45) * (1 - smooth((scrollShown - anchors.heroEnd) / (h * 0.6))) : 0;   // keep the brand statement legible
     for (let i = 0; i < count; i++) {
       const zi = z[i], sway = animate ? 7 * scale * (0.3 + zi) : 0;
-      put(i, sF, A0); if (sF < 3 && sT > 0.001) put(i, sF + 1, A1); else A1.set(A0);
+      put(i, sF, A0); if (sF < 4 && sT > 0.001) put(i, sF + 1, A1); else A1.set(A0);
       let px = lerp(A0[0], A1[0], sT), py = lerp(A0[1], A1[1], sT); const zz = lerp(A0[2], A1[2], sT), sc = lerp(A0[3], A1[3], sT), aa = lerp(A0[4], A1[4], sT);
       px += Math.sin(tt * 0.31 + ph[i]) * sway; py += Math.cos(tt * 0.27 + ph2[i]) * sway;
       if (animate) { px -= gx * 54 * scale * (0.15 + zz); py -= gy * 40 * scale * (0.15 + zz); py -= kick * (zz - 0.35); }
@@ -227,24 +263,25 @@ export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColo
       NA[i] = alpha < 0.02 ? 0 : Math.min(1, alpha);
     }
     // connections: visibility = how much the current scroll state wants this edge x how short it is now x how visible its nodes are
-    wS[0] = Math.max(smooth(1 - Math.abs(s)), smooth((s - 2) / 0.8) * 0.6); wS[1] = smooth(1 - Math.abs(s - 1)); wS[2] = smooth(1 - Math.abs(s - 2));
+    for (let k = 0; k < 5; k++) wS[k] = smooth(1 - Math.abs(s - k));
     for (let e = 0; e < E; e++) {
       const i = ei[e], j = ej[e]; let wt = 0; const m = em[e];
       if (i >= count || j >= count || NA[i] === 0 || NA[j] === 0) { ew[e] = 0; continue; }
-      if (m & 1) wt = wS[0]; if ((m & 2) && wS[1] > wt) wt = wS[1]; if ((m & 4) && wS[2] > wt) wt = wS[2];
+      for (let k = 0; k < 5; k++) if ((m & (1 << k)) && wS[k] > wt) wt = wS[k];
       if (wt < 0.03) { ew[e] = 0; continue; }
       const d = Math.hypot(X[j] - X[i], Y[j] - Y[i]), L = el[e], fade = d < L * 0.6 ? 1 : d > L ? 0 : smooth((L - d) / (L * 0.4));
-      ew[e] = wt * fade * Math.min(NA[i], NA[j]) * 0.62;
+      ew[e] = wt * fade * Math.min(NA[i], NA[j]) * 0.78;
     }
     ctx.lineCap = 'round';
-    for (let b = 0; b < 4; b++) {
+    let budget = w < 700 ? 230 : 640;                                                                    // explicit cap on lines per frame, strongest connections first
+    for (let b = 3; b >= 0 && budget > 0; b--) {
       ctx.beginPath(); let any = false;
-      for (let e = 0; e < E; e++) {
-        const v = ew[e]; if (v < 0.025 || Math.min(3, Math.floor(v / 0.09)) !== b) continue;
+      for (let e = 0; e < E && budget > 0; e++) {
+        const v = ew[e]; if (v < 0.025 || Math.min(3, Math.floor(v / 0.1)) !== b) continue;
         const i = ei[e], j = ej[e], dx = X[j] - X[i], dy = Y[j] - Y[i];
-        ctx.moveTo(X[i], Y[i]); ctx.quadraticCurveTo((X[i] + X[j]) / 2 - dy * eb[e], (Y[i] + Y[j]) / 2 + dx * eb[e], X[j], Y[j]); any = true;
+        ctx.moveTo(X[i], Y[i]); ctx.quadraticCurveTo((X[i] + X[j]) / 2 - dy * eb[e], (Y[i] + Y[j]) / 2 + dx * eb[e], X[j], Y[j]); any = true; budget--;
       }
-      if (any) { ctx.strokeStyle = `rgba(${edgeRGB},${(0.16 + b * 0.1).toFixed(3)})`; ctx.lineWidth = 0.55 + b * 0.18; ctx.stroke(); }
+      if (any) { ctx.strokeStyle = `rgba(${edgeRGB},${(0.24 + b * 0.12).toFixed(3)})`; ctx.lineWidth = 0.7 + b * 0.25; ctx.stroke(); }
     }
     // nodes
     for (let i = 0; i < count; i++) {
@@ -272,7 +309,7 @@ export function createParticleField(canvas: HTMLCanvasElement, colors: FieldColo
     ctx.globalAlpha = 1;
     // the light section (paper) must stay clean: the field is only seen over the dark sections
     // (uses the real scroll, not the eased one: this edge belongs to the page)
-    if (anchors) for (const [y0, y1] of anchors.light) { const t = y0 - scrollTarget, b = y1 - scrollTarget; if (b > 0 && t < h) { ctx.globalCompositeOperation = 'destination-out'; ctx.fillRect(0, t, w, b - t); ctx.globalCompositeOperation = 'source-over'; } }
+    if (anchors) for (const [y0, y1, k] of anchors.light) { const t = y0 - scrollTarget, b = y1 - scrollTarget; if (b > 0 && t < h) { ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = `rgba(0,0,0,${k})`; ctx.fillRect(0, t, w, b - t); ctx.globalCompositeOperation = 'source-over'; } }
   };
 
   // ---- loop ---------------------------------------------------------------------------------------------------------------------------------
