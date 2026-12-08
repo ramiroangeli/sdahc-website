@@ -46,12 +46,12 @@ export interface ReportConfig {
   description: string;
   cover: ReportCover;
   /** Present only when a PDF exists and may be publicly delivered. Must stay absent for any
-   * report that should not expose a download (e.g. providers in this phase). */
+   * report that should not expose a download. */
   pdf?: ReportPdf;
   mode: SubmissionMode;
   /** Whether ReportGate/the publication card may present an interactive registration form for
    * this report right now. Deliberately independent of `status`: a report can be unpublished
-   * ("coming-soon") while still accepting pre-registration (e.g. providers from Phase 3), and in
+   * ("coming-soon") while still accepting pre-registration, and in
    * principle a published report's registration could later be paused without unpublishing it.
    * `status` answers "is the publication available"; `pdf` answers "can a PDF be downloaded";
    * this field answers "is registration open": three independent questions, one registry. */
@@ -114,25 +114,26 @@ export const REPORTS: Record<string, ReportConfig> = {
   },
   providers: {
     id: 'providers',
-    title: 'SDA Providers Report',
-    fullTitle: 'SDA Providers Report',
-    ariaLabel: 'Open the SDA Providers Report registration form',
+    title: 'SDA Provider Report 2026',
+    fullTitle: 'SDA Provider Report 2026',
+    ariaLabel: 'Open the SDA Provider Report 2026 download form',
     url: '/research/sda-provider-report-2026/',
     year: 2026,
-    status: 'coming-soon',
-    description: 'A dedicated report for SDA providers. Coming soon.',
+    status: 'published',
+    description: 'How SDA provider management rights, freehold value and provider economics fit together: agreement structures, contracts, valuation and planning.',
     cover: {
-      png: '/images/reports/report-providers.png',
-      webp: '/images/reports/report-providers.webp',
+      png: '/images/reports/report-provider-2026.png',
+      webp: '/images/reports/report-provider-2026.webp',
       width: 1122,
       height: 1402,
-      alt: 'SDA Providers Report cover',
+      alt: 'SDA Provider Report 2026 cover',
     },
-    // No pdf entry: no file exists yet, and none should be exposed publicly in this phase.
-    mode: 'preregistration',
-    // Registration is open from Phase 3 even though the publication itself is still
-    // coming-soon: acceptsRegistration is independent of status, by design (see the field's
-    // own comment above). The status stays coming-soon; only registration opens.
+    pdf: {
+      href: '/sda-provider-report-2026.pdf',
+      filename: 'SDA-Provider-Report-2026.pdf',
+      downloadLabel: 'SDA Provider Report 2026',
+    },
+    mode: 'download',
     acceptsRegistration: true,
     thankYou: { successUrl: '/thank-you/?report=providers' },
   },

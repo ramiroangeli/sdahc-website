@@ -16,8 +16,6 @@ const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const absolute = (path: string) => new URL(path, Astro.site).href;
 
 // CollectionPage + ItemList describe this page as a hub of publications, not a single article.
-// The provider report has no `url` entry here (schema.org ListItem.url is optional) since it has
-// no live destination yet: structured data must not present a future page as an existing one.
 const collectionPage = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
@@ -34,7 +32,7 @@ const itemList = {
   itemListElement: [
     { '@type': 'ListItem', position: 1, name: REPORTS.sda2026.fullTitle, url: absolute(REPORTS.sda2026.url) },
     { '@type': 'ListItem', position: 2, name: REPORTS.special.fullTitle, url: absolute(REPORTS.special.url) },
-    { '@type': 'ListItem', position: 3, name: REPORTS.providers.fullTitle, description: 'In development; pre-registration will open in a future release.' },
+    { '@type': 'ListItem', position: 3, name: REPORTS.providers.fullTitle, url: absolute(REPORTS.providers.url) },
   ],
 };
 const breadcrumbs = {
@@ -47,12 +45,11 @@ const breadcrumbs = {
 };
 
 // Hub-specific copy. Titles, years, statuses, covers and URLs come from the central registry, so the
-// hub cannot drift from the report pages. A year is shown only for published reports: the
-// provider report has no confirmed publication date (see its own page).
+// hub cannot drift from the report pages.
 const covers = [
   { id: 'sda2026', text: 'National supply, participant demand, transaction evidence and state-by-state investment context. The place to start for the sector overview.' },
   { id: 'special', text: 'For administrators, receivers and their advisers: separating the freehold property from the provider business, and what is recoverable.' },
-  { id: 'providers', text: 'A planned commercial view of SDA providers across Australia. No release date is confirmed; register your interest to be notified.' },
+  { id: 'providers', text: 'For owners, providers and capital: how management rights, freehold value and provider economics fit together, from agreement structures to valuation and planning.' },
 ];
 const resources = [
   { href: '/sda-statistics/', title: 'Australian SDA Statistics', text: 'Key figures at a glance, how dwellings, places and participants differ, enrolled dwellings by state and territory, and how the figures are sourced and updated.' },

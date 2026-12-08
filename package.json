@@ -21,6 +21,7 @@
     "listings:withdraw": "node scripts/listings-sync.mjs --withdraw",
     "check:withdrawal": "node scripts/check-withdrawal.mjs",
     "check:order": "node scripts/check-display-order.mjs",
+    "test:reports": "node scripts/test-reports.mjs",
     "test:hero": "node --experimental-strip-types --no-warnings scripts/test-neuron-net.mjs",
     "check:readiness": "node scripts/check-readiness.mjs",
     "listings:manifest": "node scripts/print-schema-manifest.mjs",

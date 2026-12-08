@@ -6,22 +6,45 @@ import ResearchSectionHeader from '../../components/ResearchSectionHeader.astro'
 import ResearchFeatureGrid from '../../components/ResearchFeatureGrid.astro';
 import ResearchPublicationCard from '../../components/ResearchPublicationCard.astro';
 import { REPORTS } from '../../data/research-reports';
+import { ORG_ID, updatedFor } from '../../data/seo';
 
 const report = REPORTS.providers;
 const title = 'SDA Provider Report 2026 | SDA Home Choices';
-const description = "The SDA Provider Report is in development. Register your interest with SDAHC Research to be notified when it's published.";
+const subtitle = 'Understanding SDA Provider Management Rights, Freehold Value and Provider Economics';
+const description = 'A 44-page report from SDAHC Research on SDA provider management rights: how the freehold and the right to operate it connect, how agreement structures divide income and risk, and how both interests are valued, sold and planned.';
 
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const absolute = (path: string) => new URL(path, Astro.site).href;
 
-// No Report/CreativeWork schema here: the publication does not exist yet, so nothing beyond the
-// page itself and its place in the site should be described as though it did.
+// Date the report went live on this website (the PDF itself carries no publication date, only
+// "© 2026"). dateModified follows page-dates.json like every other page; datePublished is fixed.
+const WEB_PUBLISHED = '2026-12-08';
+
 const webPage = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
   name: title,
   url: canonical,
   description,
+  datePublished: WEB_PUBLISHED,
+  dateModified: updatedFor(Astro.url.pathname),
+};
+const reportSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Report',
+  '@id': `${canonical}#report`,
+  name: report.fullTitle,
+  alternativeHeadline: subtitle,
+  description,
+  url: canonical,
+  image: absolute(report.cover.png),
+  copyrightYear: report.year,
+  numberOfPages: 44,
+  datePublished: WEB_PUBLISHED,
+  dateModified: updatedFor(Astro.url.pathname),
+  author: { '@id': ORG_ID },
+  publisher: { '@id': ORG_ID },
+  inLanguage: 'en-AU',
 };
 const breadcrumbs = {
   '@context': 'https://schema.org',
@@ -38,10 +61,11 @@ const breadcrumbs = {
     <div class="wrap rpt-hero-grid">
       <div class="rpt-hero-copy">
         <p class="eyebrow">SDAHC Research</p>
-        <h1 class="rpt-h1">A commercial view of Australia's SDA providers, in development.</h1>
-        <p class="rpt-standfirst">SDAHC Research is developing a dedicated report on the commercial landscape of SDA providers across Australia. No publication date is confirmed. Register your interest and we'll notify you when it's released.</p>
-        <p class="rpt-meta"><span class="rpt-year">{report.year}</span><span class="rpt-status rpt-status-coming-soon">In development</span></p>
-        <p class="rpt-cta"><a class="btn b1" href="#access">Register your interest</a></p>
+        <h1 class="rpt-h1">SDA Provider Report 2026</h1>
+        <p class="rpt-subtitle">{subtitle}</p>
+        <p class="rpt-standfirst">An SDA dwelling is one investment system with two economic interests: the freehold, and the right to operate it. This report explains how the agreement between them divides income, risk and value, and what that means for owners, providers, lenders and buyers.</p>
+        <p class="rpt-meta"><span class="rpt-year">{report.year}</span><span class="rpt-status rpt-status-published">Published</span><span class="rpt-year">44 pages</span></p>
+        <p class="rpt-cta"><a class="btn b1" href="#access">Access the report</a></p>
       </div>
       <div class="rpt-hero-cover">
         <ResearchFloatingCover id="providers" />
@@ -51,31 +75,101 @@ const breadcrumbs = {
 
   <section class="section rpt-about">
     <div class="wrap">
-      <ResearchSectionHeader eyebrow="About the publication" heading="Why this report is being developed" />
-      <p class="rpt-copy">SDAHC's existing research separates the SDA property asset from the SDA provider business operating within it, a distinction that matters most clearly during distress, but applies across the whole market. The SDA Provider Report will extend that commercial lens to the provider landscape generally: how providers are structured, how they're assessed, and what influences the commercial standing of a provider business. It has not been published, and this page does not represent its findings.</p>
+      <ResearchSectionHeader eyebrow="About the publication" heading="What the report means by SDA Provider Management Rights" />
+      <p class="rpt-copy">In this report, SDA Provider Management Rights are the contractual operating arrangements, and the business economics that go with them, through which an SDA provider manages dwellings owned by itself or by others. The term is drawn by analogy from traditional accommodation management rights. It is a commercial description, not a statutory category or an NDIS registration class, and it does not appear in the SDA Rules.</p>
+      <p class="rpt-copy rpt-copy-gap">The report keeps four things apart that are easy to confuse: the operating arrangement itself, provider registration and dwelling enrolment, ownership of the property, and the value of an operating business. Every provider that manages dwellings has an operating arrangement. Whether that arrangement is also an independently transferable right, or a separately saleable business, depends on the contract and cannot be assumed.</p>
+    </div>
+  </section>
+
+  <section class="section rpt-structure">
+    <div class="wrap">
+      <ResearchSectionHeader eyebrow="Freehold and operation" heading="Two interests, one investment system" lead="One party can hold both interests. Often two parties do, and the freehold is held by passive capital." />
+      <ResearchFeatureGrid items={[
+        { title: 'The freehold interest', description: 'The investor holds the property and its capital value. Its valuation turns on sustainable net operating income, funding duration, risk and a market-supported capitalisation rate.' },
+        { title: 'The operating interest', description: 'The operator runs the dwelling, supports participants, works with the NDIA and earns under an agreement. Its value turns on maintainable earnings, tenure, transferability, concentration, costs and buyer demand.' },
+        { title: 'The agreement between them', description: 'It allocates income, obligations, rights and risks, so it decides how each interest performs and what each is worth. The two are not valued on the same basis, and are not simply added together.' },
+      ]} />
+      <p class="rpt-note">The report also looks at what the established accommodation management rights industry can teach SDA, and what SDA must not borrow from it. Traditional multiples and returns are not SDA benchmarks, and none is established for SDA.</p>
     </div>
   </section>
 
   <section class="section rpt-topics">
     <div class="wrap">
-      <ResearchSectionHeader eyebrow="Planned scope" heading="What the report will explore" lead="These are the areas the report is being developed to address, not findings from a completed publication." />
+      <ResearchSectionHeader eyebrow="Agreement structures" heading="Three structures, one revenue system" lead="The same collected income becomes different incomes depending on the contract. The label does not describe the economics; the contract does." />
       <ResearchFeatureGrid items={[
-        { title: 'Provider registration and participant relationships', description: 'How provider registration, service agreements and participant relationships shape a provider business.' },
-        { title: 'Claiming and rent-roll quality', description: 'What distinguishes a well-run provider rent roll from one carrying hidden commercial risk.' },
-        { title: 'Provider scale, reputation and reach', description: 'How scale, reputation and geographic reach influence a provider business commercially.' },
-        { title: 'Consolidation and strategic transactions', description: 'The commercial dynamics behind consolidation, restructuring and strategic transactions among SDA providers.' },
+        { title: 'Management agreement', description: 'The operator collects income for the owner and is paid an agreed fee. Owner income follows occupancy, and vacancy exposure generally sits with the owner, subject to the contract.' },
+        { title: 'Flow-through head lease', description: 'The operator leases the dwelling and retains agreed fees or deductions before the balance flows to the owner. It can resemble a management agreement economically, but is not legally identical to it.' },
+        { title: 'Fixed-rent head lease', description: 'The owner receives a fixed rent. The operator keeps the margin over rent and costs, which can be large in a strong year and negative in a weak one, and the owner carries the risk of operator default.' },
       ]} />
+      <p class="rpt-note">The headline fee is the price of one service, not the allocation of risk. The report sets out what else decides each party's economics, including fee base, scope, vacancy, operating costs, repairs and capital works, upfront and recurring charges, termination, tenure and incentives. Fees in SDA arrangements have ranged widely in SDAHC's commercial experience; that is an observation from advisory work, not a verified sector-wide range.</p>
+    </div>
+  </section>
+
+  <section class="section rpt-economics">
+    <div class="wrap">
+      <ResearchSectionHeader eyebrow="Occupancy, claiming, cash and costs" heading="From a filled place to cash received" lead="Occupancy is not one number, and a waitlist is a list of names, not an asset." />
+      <ResearchFeatureGrid items={[
+        { title: 'Four tests of occupancy', description: 'Does a participant live in the place (physical), is there SDA funding for it (funded), can the provider validly claim for it (claimable), and has the cash arrived in the amount expected (collected)? Each can fail on its own.' },
+        { title: 'Pipeline and cash conversion', description: 'A pipeline has commercial value only to the extent it converts into participants who are funded, suitable, placed and retained, and then into valid claims and cash. The test is cash received, not beds filled.' },
+        { title: 'The real operating cost base', description: 'Sustainable earnings are what remains after the costs the operator actually carries: people, systems, compliance, property, geography and any fixed rent. No sector-wide benchmark for operating margins is established.' },
+        { title: 'Recurring and one-off fees', description: 'A recurring fee borne by the freehold investor reduces sustainable NOI every year it is paid. A one-off fee is a timing question. The two reach valuation differently.' },
+        { title: 'Who carries what', description: 'Vacancy, repairs, capital works, claiming, collection and bad debt are allocated by the agreement within the duties the SDA Rules fix. Owner-retained costs can remain substantial outside the provider\'s fee.' },
+        { title: 'Provider operating models', description: 'Four commercial archetypes, described by who owns the provider platform and whose dwellings it is built to fill. They are not official classifications, and the report does not estimate how many providers fall into each.' },
+      ]} />
+    </div>
+  </section>
+
+  <section class="section rpt-contracts">
+    <div class="wrap">
+      <ResearchSectionHeader eyebrow="Contracts, tenure and alignment" heading="How the agreements allocate risk, security and control" />
+      <ResearchFeatureGrid items={[
+        { title: 'The contractual architecture', description: 'Two agreements with similar fees can carry very different risk. The report maps the clause areas that decide it: fee base, vacancy, repairs and capital works, termination, sale, pre-emption, assignment and change of control, and provider transition.' },
+        { title: 'Tenure and security', description: 'Agreement terms range from short rolling arrangements to long-term agreements. Remaining term, options, termination rights and consent requirements influence value, and a long term is not a universal feature.' },
+        { title: 'Performance and incentives', description: 'Alignment depends on matching how the operator is paid to the risks it carries and can manage. No single structure suits every dwelling, owner or provider.' },
+        { title: 'First right of refusal and saleability', description: 'A pre-emptive right can protect a provider, and can also add cost, timing uncertainty and reduced competitive tension to a freehold sale. Which it does depends on the drafting.' },
+        { title: 'Transferability', description: 'Enrolment is not a freely assignable asset: a provider must cancel a dwelling\'s enrolment if it stops managing the home, and a new provider must apply afresh. Participants and funding cannot be sold or transferred.' },
+        { title: 'Preventing and resolving conflict', description: 'A contractual pathway from senior commercial discussion through mediation and expert determination to legal proceedings, with participant rights and continuity protected. Subject to legal advice.' },
+      ]} />
+    </div>
+  </section>
+
+  <section class="section rpt-valuation">
+    <div class="wrap">
+      <ResearchSectionHeader eyebrow="Valuation, transactions and planning" heading="Two valuation questions from one agreement" lead="How the freehold and the operating business are valued, how value is created and moved, and how both are prepared for a transaction." />
+      <ResearchFeatureGrid items={[
+        { title: 'Freehold value', description: 'Freehold NOI depends on the agreement structure. A recurring fee is deducted every year, and capitalisation and discounted cash flow are different methods suited to different income profiles.' },
+        { title: 'Valuing the operating business', description: 'The first question is whether there is a separable asset. A buyer pays for what it can acquire and what recurs, not for registration alone, so value cannot be determined without the contracts, maintainable earnings, costs and contingent obligations.' },
+        { title: 'Value created and value moved', description: 'A fee increase, rent reset or term extension can raise one party\'s value by lowering the other\'s. That is redistribution, not creation. Where one group holds both interests, a buyer will test related-party pricing.' },
+        { title: 'Income, earnings and enterprise value', description: 'Fee revenue is not maintainable earnings, and maintainable earnings are not automatically enterprise value. The report uses labelled hypothetical portfolios to show why gross SDA income is a poor guide to the value of a management rights business.' },
+        { title: 'Mergers, restructuring and transactions', description: 'Recurring annual earnings are kept apart from one-off transaction and integration considerations. A merger does not automatically extinguish inherited obligations, and standalone value is not strategic-acquirer value.' },
+        { title: 'Vendor due diligence and planning', description: 'What the freehold vendor and the management rights vendor should each prepare before a buyer starts, followed by eight questions to settle when structuring an agreement and guidance for running, changing and exiting it.' },
+      ]} />
+    </div>
+  </section>
+
+  <section class="section rpt-limits">
+    <div class="wrap">
+      <ResearchSectionHeader eyebrow="Limits of the evidence" heading="What the report does not claim" />
+      <ul class="rpt-list">
+        <li>No SDA valuation multiple, price per place, capitalisation rate or fee benchmark is established, and none is offered.</li>
+        <li>The numerical examples that illustrate fee effects and operator earnings are hypothetical and labelled as such. They are not market results. Other figures in the report come from the cited public sources or are labelled as SDAHC observations.</li>
+        <li>The report separates source-based statements, SDAHC's commercial analysis of agreement patterns (never of individual matters) and open questions. A commercial observation, such as the range of fees SDAHC has seen, is not verified sector-wide data.</li>
+        <li>There is not enough verified public evidence to estimate the aggregate transferable value of SDA management rights businesses.</li>
+        <li>References to Queensland describe traditional strata management rights, not SDA law.</li>
+        <li>It is a commercial guide. It is not legal, tax, insolvency or investment advice, and does not replace advice from a qualified adviser on a specific matter.</li>
+      </ul>
     </div>
   </section>
 
   <section class="section rpt-audience">
     <div class="wrap">
-      <ResearchSectionHeader eyebrow="Who it's for" heading="Built for the provider market" />
+      <ResearchSectionHeader eyebrow="Who it's for" heading="Built for owners, providers and capital" />
       <ResearchFeatureGrid items={[
-        { title: 'SDA housing providers and their boards', description: 'Benchmarking their own provider business against the broader market.' },
-        { title: 'Property investors and fund managers', description: 'Assessing provider quality as part of an SDA investment decision.' },
-        { title: 'Lenders and advisers', description: 'Needing commercial context on provider businesses, not just the underlying property.' },
-        { title: 'Organisations considering consolidation', description: 'Weighing a merger, restructuring or strategic transaction in the provider market.' },
+        { title: 'Freehold owners and passive capital', description: 'Understanding which risks the agreement leaves with the owner, what reporting is received and what a buyer would see.' },
+        { title: 'SDA providers', description: 'Showing, for every dwelling, physical, funded, claimable and collected occupancy, and what the provider actually holds and for how long.' },
+        { title: 'Lenders and valuers', description: 'Testing how much income can be traced to cash, and how it would hold if the operator changed.' },
+        { title: 'Acquirers', description: 'Working out which contracts, systems and operating capabilities can transfer, and which consents and regulatory steps apply.' },
+        { title: 'Advisers', description: 'Scoping operator diligence alongside property diligence, and deciding who owns the answers.' },
       ]} />
     </div>
   </section>
@@ -84,15 +178,15 @@ const breadcrumbs = {
 
   <section class="section rpt-methodology">
     <div class="wrap">
-      <ResearchSectionHeader eyebrow="Methodology" heading="How this report will be built" />
-      <p class="rpt-copy">Once published, this report will draw on the same combination of public data, transaction evidence and SDAHC's own commercial experience used across SDAHC Research publications, including the <a href="/research/sda-market-report-2026/">SDA Market Report 2026</a>. See the site-wide <a href="/research/research-methodology/">research methodology</a> for how SDAHC Research approaches its publications generally.</p>
+      <ResearchSectionHeader eyebrow="Methodology" heading="How this report is built" />
+      <p class="rpt-copy">The report combines primary public sources, including the SDA Rules, NDIS and NDIS Quality and Safeguards Commission guidance and published industry sources, with SDAHC's anonymised commercial analysis, described only as patterns, and labelled commercial observations. No confidential SDAHC client matters or non-public transactions are identified, and no SDA investment funds, providers or transactions are named. It is the third report in the SDAHC Research series and is intended to be read alongside the <a href="/research/sda-market-report-2026/">SDA Market Report 2026</a>; see the site-wide <a href="/research/research-methodology/">research methodology</a> for how SDAHC Research approaches its publications generally.</p>
     </div>
   </section>
 
   <section class="section rpt-bridge bg-glow-bc">
     <div class="wrap">
-      <ResearchSectionHeader heading="Considering a provider transaction now?" />
-      <p class="rpt-copy">If you're assessing a provider business, consolidation or strategic transaction today, you don't need to wait for this report. See our <a href="/sda-strategic-divestment-advisory/">strategic divestment advisory</a> service, or the full <a href="/our-services-and-expertise/">services and expertise</a> overview.</p>
+      <ResearchSectionHeader heading="Where specialist commercial advice adds value" />
+      <p class="rpt-copy">This report explains the commercial issues at play; applying them to a specific agreement, portfolio or transaction is a separate exercise. Where specialist SDA commercial advice is useful, see our <a href="/sda-strategic-divestment-advisory/">strategic divestment advisory</a> and <a href="/sda-property-and-portfolio-sales/">property and portfolio sales</a> services, or the full <a href="/our-services-and-expertise/">services and expertise</a> overview.</p>
     </div>
   </section>
 
@@ -107,20 +201,25 @@ const breadcrumbs = {
   </section>
 
   <script type="application/ld+json" set:html={JSON.stringify(webPage)} />
+  <script type="application/ld+json" set:html={JSON.stringify(reportSchema)} />
   <script type="application/ld+json" set:html={JSON.stringify(breadcrumbs)} />
 </BaseLayout>
 <style>
 .rpt-hero{padding-top:calc(150px + var(--nav-top))}
 .rpt-hero-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:40px;align-items:center}
-.rpt-h1{font-family:var(--serif);font-weight:600;color:#fff;font-size:clamp(32px,4.6vw,52px);line-height:1.08;letter-spacing:-.01em;margin:0 0 22px;max-width:18ch}
+.rpt-h1{font-family:var(--serif);font-weight:600;color:#fff;font-size:clamp(32px,4.6vw,52px);line-height:1.08;letter-spacing:-.01em;margin:0 0 16px;max-width:18ch}
+.rpt-subtitle{font-family:var(--serif);color:#fff;font-size:clamp(18px,2vw,23px);line-height:1.3;margin:0 0 20px;max-width:34ch}
 .rpt-standfirst{font-family:var(--sans);color:var(--pale);font-size:clamp(16px,1.6vw,19px);line-height:1.55;max-width:56ch;margin:0 0 22px}
 .rpt-meta{display:flex;align-items:center;gap:12px;margin:0 0 28px;font-family:var(--geo);font-size:12px;letter-spacing:.1em;text-transform:uppercase}
 .rpt-year{color:var(--muted)}
 .rpt-status{padding:3px 10px;border-radius:999px;font-size:11px}
 .rpt-status-published{color:var(--teal);background:rgba(47,160,168,.12)}
-.rpt-status-coming-soon{color:var(--amber);background:rgba(201,122,10,.12)}
 .rpt-copy{max-width:74ch;color:var(--pale);font-size:17px;line-height:1.7;margin:0}
+.rpt-copy-gap{margin-top:16px}
 .rpt-copy a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+.rpt-note{max-width:74ch;color:var(--muted);font-size:14px;line-height:1.6;margin:22px 0 0}
+.rpt-list{max-width:74ch;margin:0;padding-left:22px;color:var(--pale);font-size:17px;line-height:1.7}
+.rpt-list li{margin:0 0 10px}
 .rpt-related-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
 @media(max-width:980px){
   .rpt-hero-grid{grid-template-columns:1fr;gap:36px}
