@@ -33,6 +33,8 @@ jobs:
         run: npm run test:hero
       - name: Production build
         run: npm run build
+      - name: Research reports (registry, approved PDF, download handler, CSP hashes)
+        run: npm run test:reports -- --dist dist/client
       - name: Privacy scan of the build output
         run: npm run check:privacy
       - name: Catalogue order in the build output
