@@ -1,6 +1,7 @@
 export const prerender = false;
 import type { APIRoute } from 'astro';
 import { Resend } from 'resend';
+import { attributionHtml, fromFormData, isAttributionField } from '../../lib/attribution';
 
 export const POST: APIRoute = async ({ request }) => {
   if (!isAllowedOrigin(request)) return json({ ok: false, error: 'Request not allowed.' }, 403);
@@ -24,7 +25,7 @@ export const POST: APIRoute = async ({ request }) => {
 
   const resend = new Resend(key);
   const rows = [...data.entries()]
-    .filter(([k]) => k !== 'company')
+    .filter(([k]) => k !== 'company' && !isAttributionField(k))
     .map(([k, v]) => `<p><strong>${escapeHtml(k)}:</strong> ${escapeHtml(String(v))}</p>`)
     .join('');
   const { error } = await resend.emails.send({
@@ -32,7 +33,7 @@ export const POST: APIRoute = async ({ request }) => {
     to: 'research@sdahomechoices.com.au',
     replyTo: email,
     subject: `New website enquiry from ${name}`,
-    html: `<h2>New contact enquiry</h2>${rows}`,
+    html: `<h2>New contact enquiry</h2>${rows}${attributionHtml(fromFormData(data))}`,
   });
   if (error) return json({ ok: false, error: 'Could not send. Please try again.' }, 502);
   return json({ ok: true });
