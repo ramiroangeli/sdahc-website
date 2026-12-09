@@ -1,5 +1,5 @@
 /*
-  First-touch attribution for enquiries. Shared by the browser (capture) and the API handlers (validation).
+  First-identifiable-origin attribution for enquiries. Shared by the browser (capture) and the API handlers (validation).
 
   Captured, and nothing else: utm_source, utm_medium, utm_campaign, utm_content, the landing PATH (no query string,
   no hash) and the referring HOSTNAME (never a full URL). Every value is validated and length-limited on both sides;
@@ -44,10 +44,12 @@ export const cleanPath = (v: unknown): string => {
 };
 
 const HOST_RE = /^[a-z0-9]([a-z0-9.-]{0,98}[a-z0-9])?$/;
+// Not an external origin: local hosts, IP addresses and Vercel preview deployments.
+const notExternal = (h: string) => h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.vercel.app') || /^\d{1,3}(\.\d{1,3}){3}$/.test(h);
 export const cleanHost = (v: unknown): string => {
   if (typeof v !== 'string') return UNKNOWN;
   const t = v.trim().toLowerCase();
-  return HOST_RE.test(t) && t.includes('.') && !isOwnHost(t) ? t : UNKNOWN;
+  return HOST_RE.test(t) && t.includes('.') && !isOwnHost(t) && !notExternal(t) ? t : UNKNOWN;
 };
 
 export const sanitize = (a: Partial<Record<keyof Attribution, unknown>> | null | undefined): Attribution => ({
@@ -76,8 +78,23 @@ export const fromLocation = (href: string, referrer: string): Attribution => {
   }
 };
 
-/** True when there is any real signal worth keeping as the session's first touch. */
+/** True when there is any real signal worth keeping as the session's origin. */
 export const hasSignal = (a: Attribution) => a.source !== UNKNOWN || a.medium !== UNKNOWN || a.campaign !== UNKNOWN || a.content !== UNKNOWN || a.referrer !== UNKNOWN;
+
+/**
+  Which attribution the session keeps: the FIRST IDENTIFIABLE one, not simply the first visit.
+  - nothing stored yet: keep what this arrival shows (even if it is a direct visit);
+  - stored one already has a valid UTM or an external referrer: keep it, whatever arrives later;
+  - stored one is unknown and this arrival carries a valid UTM or external referrer: replace it with this arrival as a whole,
+    so campaign, entry path and referrer always come from the same arrival (never a new campaign with an old path);
+  - otherwise keep the stored one (internal navigation and direct entries never create or replace an origin).
+*/
+export const chooseAttribution = (stored: Attribution | null, arrival: Attribution): { value: Attribution; persist: boolean } => {
+  if (!stored) return { value: arrival, persist: true };
+  if (hasSignal(stored)) return { value: stored, persist: false };
+  if (hasSignal(arrival)) return { value: arrival, persist: true };
+  return { value: stored, persist: false };
+};
 
 /** Form fields the browser adds to an enquiry POST. */
 export const toFields = (a: Attribution): Record<string, string> => ({

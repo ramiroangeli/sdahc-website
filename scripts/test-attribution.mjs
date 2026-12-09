@@ -126,4 +126,81 @@ const shared = new Map();
   assert.doesNotThrow(() => listeners.formdata({ target: null, formData: null })); assert.doesNotThrow(() => listeners.formdata({}));
   n++; console.log('  ok  a failing handler never throws into the page');
 }
+
+/* ---------- first identifiable origin ---------- */
+const HOME = 'https://sdahomechoices.com.au';
+const visit = async (shared, path, referrer = '') => {
+  const { listeners } = await load({ href: HOME + path, referrer, shared });
+  const fd = submit(listeners, { endpoint: '/api/contact/' });
+  return Object.fromEntries(['source', 'medium', 'campaign', 'content', 'landing', 'referrer'].map((k) => [k, fd.get('attr_' + k)]));
+};
+const U = 'unknown';
+const camp = (c, landing, ref = U) => ({ source: 'linkedin', medium: 'social', campaign: c, content: U, landing, referrer: ref });
+const scenario = async (name, steps) => { const sh = new Map(); let last; for (const [path, ref, expected] of steps) { last = await visit(sh, path, ref); if (expected) assert.deepEqual(last, expected, `${name}: ${path}`); } n++; console.log('  ok  ' + name); return { sh, last }; };
+
+await scenario('direct/unknown then UTM arrival: the campaign is incorporated with its own entry path', [
+  ['/about/', '', { source: U, medium: U, campaign: U, content: U, landing: '/about/', referrer: U }],
+  ['/research/sda-provider-report-2026/?utm_source=linkedin&utm_medium=social&utm_campaign=a', '', camp('a', '/research/sda-provider-report-2026/')],
+  ['/contact-us/', HOME + '/research/', camp('a', '/research/sda-provider-report-2026/')], // not mixed with the old /about/ path
+]);
+await scenario('direct/unknown then external referrer: it is incorporated', [
+  ['/about/', ''],
+  ['/research/', 'https://www.linkedin.com/feed/', { source: U, medium: U, campaign: U, content: U, landing: '/research/', referrer: 'www.linkedin.com' }],
+  ['/contact-us/', HOME + '/research/', { source: U, medium: U, campaign: U, content: U, landing: '/research/', referrer: 'www.linkedin.com' }],
+]);
+await scenario('campaign A then campaign B: A is kept', [
+  ['/research/?utm_source=linkedin&utm_medium=social&utm_campaign=a', '', camp('a', '/research/')],
+  ['/about/?utm_source=newsletter&utm_medium=email&utm_campaign=b', '', camp('a', '/research/')],
+]);
+await scenario('external referrer first, campaign later: the first is kept', [
+  ['/research/', 'https://news.example.com/story', { source: U, medium: U, campaign: U, content: U, landing: '/research/', referrer: 'news.example.com' }],
+  ['/about/?utm_source=linkedin&utm_medium=social&utm_campaign=a', '', { source: U, medium: U, campaign: U, content: U, landing: '/research/', referrer: 'news.example.com' }],
+]);
+await scenario('identified origin is not replaced by a direct entry or by internal navigation', [
+  ['/research/?utm_source=linkedin&utm_medium=social&utm_campaign=a', '', camp('a', '/research/')],
+  ['/about/', '', camp('a', '/research/')],
+  ['/contact-us/', HOME + '/about/', camp('a', '/research/')],
+]);
+await scenario('internal navigation never creates or replaces an origin (direct stays unknown, even with our own referrer)', [
+  ['/about/', ''],
+  ['/contact-us/', HOME + '/about/', { source: U, medium: U, campaign: U, content: U, landing: '/about/', referrer: U }],
+  ['/research/', 'https://www.sdahomechoices.com.au/about/', { source: U, medium: U, campaign: U, content: U, landing: '/about/', referrer: U }],
+]);
+await scenario('local, IP and preview referrers are not external: they do not replace an unknown record', [
+  ['/about/', ''],
+  ['/research/', 'http://localhost:4321/x', { source: U, medium: U, campaign: U, content: U, landing: '/about/', referrer: U }],
+  ['/research/', 'http://127.0.0.1:4321/x', { source: U, medium: U, campaign: U, content: U, landing: '/about/', referrer: U }],
+  ['/research/', 'https://sdahc-website-abc-team.vercel.app/x', { source: U, medium: U, campaign: U, content: U, landing: '/about/', referrer: U }],
+]);
+await scenario('invalid UTM values are not a signal: an unknown record is not replaced by them', [
+  ['/about/', ''],
+  ['/research/?utm_source=%3Cscript%3E&utm_medium=a%20b&utm_campaign=' + 'x'.repeat(200), '', { source: U, medium: U, campaign: U, content: U, landing: '/about/', referrer: U }],
+]);
+await scenario('a partly valid UTM set is kept as valid values with the rest unknown', [
+  ['/about/', ''],
+  ['/research/?utm_source=linkedin&utm_medium=bad%20value', '', { source: 'linkedin', medium: U, campaign: U, content: U, landing: '/research/', referrer: U }],
+]);
+{
+  const bad = new Map([[A.STORAGE_KEY, '{not json']]);
+  const l = await visit(bad, '/research/?utm_source=linkedin&utm_medium=social&utm_campaign=a');
+  assert.deepEqual(l, camp('a', '/research/')); n++; console.log('  ok  corrupted storage is replaced by a valid arrival');
+  const forged = new Map([[A.STORAGE_KEY, JSON.stringify({ source: '<b>x</b>', campaign: 'y z', landing: 'https://evil/' })]]);
+  assert.deepEqual(await visit(forged, '/research/?utm_source=linkedin&utm_medium=social&utm_campaign=a'), camp('a', '/research/')); n++; console.log('  ok  tampered storage counts as unknown and is replaced by a valid arrival');
+}
+{
+  const { listeners } = await load({ href: HOME + '/research/?utm_source=linkedin&utm_medium=social&utm_campaign=a', referrer: '', storage: 'blocked' });
+  assert.equal(submit(listeners, { endpoint: '/api/contact/' }).get('attr_campaign'), 'a'); n++; console.log('  ok  blocked storage: still the current arrival, form unaffected');
+}
+t('chooseAttribution: all four branches', () => {
+  const unk = { ...A.EMPTY, landing: '/a/' }, utm = { ...A.EMPTY, source: 's', landing: '/b/' }, ref = { ...A.EMPTY, referrer: 'x.example.com', landing: '/c/' };
+  assert.deepEqual(A.chooseAttribution(null, unk), { value: unk, persist: true });
+  assert.deepEqual(A.chooseAttribution(utm, ref), { value: utm, persist: false });
+  assert.deepEqual(A.chooseAttribution(unk, utm), { value: utm, persist: true });
+  assert.deepEqual(A.chooseAttribution(unk, { ...A.EMPTY, landing: '/z/' }), { value: unk, persist: false });
+});
+t('local, IP and preview hosts are never an external referrer', () => {
+  for (const h of ['localhost', 'app.localhost', '127.0.0.1', '10.0.0.5', 'sdahc-website-abc.vercel.app', 'printer.local']) assert.equal(A.cleanHost(h), A.UNKNOWN, h);
+  assert.equal(A.cleanHost('lnkd.in'), 'lnkd.in'); assert.equal(A.cleanHost('www.google.com'), 'www.google.com');
+});
+
 console.log(`attribution: ${n} checks passed`);

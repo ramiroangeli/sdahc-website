@@ -2,21 +2,28 @@
 
 ## What is captured
 
-First touch of the browser session, nothing else:
+The first identifiable origin of the browser session (not simply the first visit), nothing else:
 
 - `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` (letters, digits and `. _ ~ + -`, up to 100 characters)
 - landing page path (no query string, no hash)
-- referring hostname (never a full URL; our own hosts are ignored, so internal navigation never replaces the real origin)
+- referring hostname (never a full URL). Our own hosts, `localhost`, IP addresses and `*.vercel.app` preview hosts are never an external referrer, so internal navigation never creates or replaces an origin
 
 Anything that fails validation becomes `unknown`. Arbitrary parameters are never read.
 
-How it works: `src/lib/attribution-client.ts` stores the first touch in `sessionStorage` and, through the `formdata` event, adds `attr_*` fields to a submission of any form that posts to our own API. Each of the four handlers (`contact`, `opportunities`, `listing-enquiry`, `report`) re-validates those fields with `src/lib/attribution.ts` and adds a "Where this enquiry came from" block to the existing email. No database, no CRM, no third party.
+The rule (`chooseAttribution` in `src/lib/attribution.ts`):
 
-If storage is unavailable, the current page's own UTM and path are used. If nothing is known, the email says `unknown (direct visit or not recorded)`.
+- Nothing stored yet: keep what this arrival shows, even a direct visit (landing path, everything else `unknown`).
+- The stored record already has a valid UTM or an external referrer: keep it. A later campaign, a later referrer, internal navigation or a direct entry never replace it.
+- The stored record is unknown and a later arrival carries a valid UTM or an external referrer: replace it with that arrival as a whole, so the campaign, entry path and referrer always come from the same arrival.
+- Otherwise keep the stored record.
+
+How it works: `src/lib/attribution-client.ts` applies that rule and stores the result in `sessionStorage` and, through the `formdata` event, adds `attr_*` fields to a submission of any form that posts to our own API. Each of the four handlers (`contact`, `opportunities`, `listing-enquiry`, `report`) re-validates those fields with `src/lib/attribution.ts` and adds a "Where this enquiry came from" block to the existing email. No database, no CRM, no third party.
+
+If storage is unavailable or its data was tampered with (it is re-validated on read), the current page's own UTM and path are used and nothing is blocked. If nothing is known, the email says `unknown (direct visit or not recorded)`.
 
 ## Privacy policy
 
-`/privacy-policy/` describes exactly this: visit measurement with Vercel Web Analytics (not linked to any enquiry); the first touch kept in `sessionStorage` until the tab or window is closed; the six values above; and their inclusion in the enquiry notification email so we can see which channels generate interest. It states no retention period for the emails, because the code does not define one. If the captured fields or their use change, change that paragraph in the same commit.
+`/privacy-policy/` describes exactly this: visit measurement with Vercel Web Analytics (not linked to any enquiry); the first identifiable source kept in `sessionStorage` until the tab or window is closed (a direct first visit is replaced by a later campaign or external referrer, then kept); the six values above; the four forms (contact, off-market, listing enquiries, report requests); and their inclusion in the enquiry notification email so we can see which channels generate interest. It states no retention period for the emails, because the code does not define one. If the captured fields or their use change, change that paragraph in the same commit.
 
 ## What is a lead
 
