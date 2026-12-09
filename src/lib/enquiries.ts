@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { PublicListing } from '../data/listings/schema';
 import { escapeHtml } from './enquiry-http';
+import { attributionHtml, fromFormData, type Attribution } from './attribution';
 
 /*
   Listing enquiries: validation, abuse controls, delivery sinks and the CRM link step.
@@ -24,6 +25,8 @@ export interface EnquiryInput {
   message: string;
   consent: boolean;
   source: 'listing_page';
+  /** First-touch origin, re-validated on the server; "unknown" values when not available. */
+  attribution?: Attribution;
 }
 export interface EnquiryRecord extends EnquiryInput {
   id: string;
@@ -60,7 +63,7 @@ export const parseEnquiry = (data: FormData, nowMs: number): ParseResult => {
   return {
     ok: true,
     submittedAfterMs: took,
-    value: { listingId: f('listing_id'), name, email, ...(phone ? { phone } : {}), message, consent: true, source: 'listing_page' },
+    value: { listingId: f('listing_id'), name, email, ...(phone ? { phone } : {}), message, consent: true, source: 'listing_page', attribution: fromFormData(data) },
   };
 };
 
@@ -104,7 +107,7 @@ export const createEmailSink = (send: (m: { to: string; replyTo: string; subject
   async deliver(r, l) {
     const rows = [['listing', `${l.title} (${l.id})`], ['name', r.name], ['email', r.email], ['phone', r.phone ?? 'not provided'], ['message', r.message], ['source', r.source], ['received', r.receivedAt], ['reference', r.id]]
       .map(([k, v]) => `<p><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</p>`).join('');
-    const { error } = await send({ to, replyTo: r.email, subject: `New listing enquiry: ${l.title}`, html: `<h2>New listing enquiry</h2>${rows}` });
+    const { error } = await send({ to, replyTo: r.email, subject: `New listing enquiry: ${l.title}`, html: `<h2>New listing enquiry</h2>${rows}${attributionHtml(r.attribution ?? fromFormData({ get: () => null }))}` });
     return { ok: !error };
   },
 });

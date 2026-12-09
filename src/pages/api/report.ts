@@ -1,6 +1,7 @@
 export const prerender = false;
 import type { APIRoute } from 'astro';
 import { Resend } from 'resend';
+import { attributionHtml, fromFormData, isAttributionField } from '../../lib/attribution';
 import { REPORTS, REPORT_IDS } from '../../data/research-reports';
 
 function normalizeAuPhone(raw: string) {
@@ -52,7 +53,7 @@ export const POST: APIRoute = async ({ request }) => {
   const formattedPhone = `+61 ${normalizedPhone}`;
   const action = report.mode === 'preregistration' ? 'registration' : 'download';
   const rows = [...data.entries()]
-    .filter(([k]) => k !== 'company' && k !== 'phone' && k !== 'phone_country' && k !== 'report')
+    .filter(([k]) => k !== 'company' && k !== 'phone' && k !== 'phone_country' && k !== 'report' && !isAttributionField(k))
     .map(([k, v]) => `<p><strong>${escapeHtml(k)}:</strong> ${escapeHtml(String(v))}</p>`)
     .join('') + `<p><strong>phone:</strong> ${escapeHtml(formattedPhone)}</p>`;
   const { error } = await resend.emails.send({
@@ -60,7 +61,7 @@ export const POST: APIRoute = async ({ request }) => {
     to: 'research@sdahomechoices.com.au',
     replyTo: email,
     subject: `New ${report.fullTitle} ${action} from ${firstName}`,
-    html: `<h2>New ${report.fullTitle} ${action}</h2>${rows}`,
+    html: `<h2>New ${report.fullTitle} ${action}</h2>${rows}${attributionHtml(fromFormData(data))}`,
   });
   if (error) return json({ ok: false, error: 'Could not send. Please try again.' }, 502);
   return json({ ok: true });
