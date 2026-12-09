@@ -14,6 +14,10 @@ How it works: `src/lib/attribution-client.ts` stores the first touch in `session
 
 If storage is unavailable, the current page's own UTM and path are used. If nothing is known, the email says `unknown (direct visit or not recorded)`.
 
+## Privacy policy
+
+`/privacy-policy/` describes exactly this: visit measurement with Vercel Web Analytics (not linked to any enquiry); the first touch kept in `sessionStorage` until the tab or window is closed; the six values above; and their inclusion in the enquiry notification email so we can see which channels generate interest. It states no retention period for the emails, because the code does not define one. If the captured fields or their use change, change that paragraph in the same commit.
+
 ## What is a lead
 
 | Event | Is it a lead? |

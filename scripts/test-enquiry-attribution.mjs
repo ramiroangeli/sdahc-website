@@ -35,7 +35,7 @@ const resendStub = {
     b.onResolve({ filter: /^resend$/ }, () => ({ path: 'resend', namespace: 'stub' }));
     b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
       loader: 'js',
-      contents: `export class Resend { constructor(k){ this.k = k; } get emails(){ return { send: async (m) => { (globalThis.__sent ||= []).push(m); return globalThis.__mode === 'fail' ? { data: null, error: { message: 'simulated provider failure' } } : { data: { id: 'stub' }, error: null }; } }; } }`,
+      contents: `export class Resend { constructor(k){ this.k = k; (globalThis.__keys ||= []).push(k); } get emails(){ return { send: async (m) => { (globalThis.__sent ||= []).push(m); return globalThis.__mode === 'fail' ? { data: null, error: { message: 'simulated provider failure' } } : { data: { id: 'stub' }, error: null }; } }; } }`,
     }));
   },
 };
@@ -117,6 +117,7 @@ for (const which of Object.keys(base)) {
     t(`${which}: simulated provider failure is reported as failure (not ok, 502), one attempt, no success`, r.status === 502 && r.body.ok !== true && r.sent === 1, JSON.stringify({ s: r.status, b: r.body, sent: r.sent })); }
 }
 
+t('every simulated send used the fake key, never a real credential', (globalThis.__keys ?? []).length > 0 && globalThis.__keys.every((k) => k === 'stub-key-not-real'), JSON.stringify([...new Set(globalThis.__keys ?? [])].map((k) => (k === 'stub-key-not-real' ? k : '<other>'))));
 t('no outbound connection or fetch was attempted during the run', outbound === 0, `${outbound} attempts`);
 console.log(`\nenquiry attribution: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
