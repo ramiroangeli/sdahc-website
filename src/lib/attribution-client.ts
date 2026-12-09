@@ -1,7 +1,7 @@
-import { EMPTY, STORAGE_KEY, fromLocation, sanitize, toFields, type Attribution } from './attribution.ts';
+import { EMPTY, STORAGE_KEY, chooseAttribution, fromLocation, sanitize, toFields, type Attribution } from './attribution.ts';
 
 /*
-  Browser side of first-touch attribution. Pages here navigate as full documents (native view transitions), so
+  Browser side of first-identifiable-origin attribution. Pages here navigate as full documents (native view transitions), so
   sessionStorage is how the first page's origin survives the visit. Every step is wrapped: a blocked or full
   storage, a malformed value or any other failure only means the origin stays "unknown". It can never stop a form
   from submitting, because the work happens inside the `formdata` event and is guarded.
@@ -15,14 +15,11 @@ const read = (): Attribution | null => {
 
 let current: Attribution = { ...EMPTY };
 try {
-  const stored = read();
-  if (stored) {
-    current = stored;
-  } else {
-    const first = fromLocation(location.href, document.referrer);
-    current = first;
-    // Keep the first touch even when it is a direct visit (landing page still useful), so a later internal page cannot replace it.
-    try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(first)); } catch { /* storage unavailable: current page only */ }
+  // First identifiable origin of the session (see chooseAttribution): a direct first visit is kept only until a campaign or external referrer shows up.
+  const next = chooseAttribution(read(), fromLocation(location.href, document.referrer));
+  current = next.value;
+  if (next.persist) {
+    try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next.value)); } catch { /* storage unavailable: this page only */ }
   }
 } catch { /* leave unknown */ }
 
