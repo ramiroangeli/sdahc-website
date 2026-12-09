@@ -1015,8 +1015,29 @@ section('publication job started by the internal app (dry run only in this relea
   const wf = rd('.github/workflows/publish-listing.yml');
   const job = rd('scripts/listings-publish-job.mjs');
   t('workflow: modes are dry_run, publish and update; the workflow token is read-only; no id-token', /options:\s*\n\s*- dry_run\s*\n\s*- publish\s*\n\s*- update\s*\n/.test(wf) && /\npermissions:\s*\n\s*contents: read\s*\n\s*\n/.test(wf) && !/id-token|packages:|administration|secrets: write/.test(wf));
+  {
+    // the guard accepts exactly the two repositories the site may live in, and nothing else
+    const guardLine = wf.match(/^    if: (.+)$/m)?.[1] ?? '';
+    const terms = guardLine.split(' || ');
+    const named = terms.map((x) => x.match(/^github\.repository == '([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)'$/)?.[1]);
+    const allowed = new Set(named.filter(Boolean));
+    const accepts = (repo) => allowed.has(repo); // exact match; a GitHub owner/repo name is unique regardless of case
+    t('workflow guard: is only comparisons of github.repository joined by ||, naming exactly the two allowed repositories', named.every(Boolean) && named.length === 2 && [...allowed].sort().join() === 'ramiroangeli/sdahc-website,sdahomechoices/sdahc-website', guardLine);
+    t('workflow guard: accepts ramiroangeli/sdahc-website and sdahomechoices/sdahc-website', accepts('ramiroangeli/sdahc-website') && accepts('sdahomechoices/sdahc-website'));
+    t('workflow guard: rejects any other repository (other owner, other name, forks, near misses, empty)', ['ramiroangeli/other', 'sdahomechoices/other', 'someone/sdahc-website', 'ramiroangeli/sdahc-website-fork', 'sdahomechoices/sdahc-website2', 'xsdahomechoices/sdahc-website', 'sdahomechoices/sdahc-website/x', 'ramiroangeli/sdahc-website ', ''].every((r) => !accepts(r)));
+    t('workflow guard: does not trust the repository variable, the ref or the actor', !/github\.actor|github\.ref|vars\.|inputs\./.test(guardLine) && (wf.match(/github\.repository ==/g) ?? []).length === 2);
+  }
+  {
+    const { resolveRepo, parseRepo } = await import('./lib/repo-ref.mjs');
+    const ok = (r, repo, source) => r.ok === true && r.repo === repo && r.source === source;
+    t('readiness repo: in GitHub Actions it comes from GITHUB_REPOSITORY (either owner)', ok(resolveRepo([], { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'sdahomechoices/sdahc-website' }), 'sdahomechoices/sdahc-website', 'actions') && ok(resolveRepo([], { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'ramiroangeli/sdahc-website' }), 'ramiroangeli/sdahc-website', 'actions'));
+    t('readiness repo: locally it must be named with --repo', ok(resolveRepo(['--github', '--repo', 'sdahomechoices/sdahc-website'], {}), 'sdahomechoices/sdahc-website', 'flag'));
+    t('readiness repo: locally with nothing named it refuses instead of guessing (a GITHUB_REPOSITORY outside Actions is ignored)', resolveRepo(['--github'], {}).ok === false && resolveRepo(['--github'], { GITHUB_REPOSITORY: 'a/b' }).ok === false);
+    t('readiness repo: malformed values are refused', ['', 'a', 'a/b/c', '../x', 'a/..', 'a b/c', 'a/b;rm', 'a/b?x=1', '/b', 'a/'].every((v) => parseRepo(v) === null) && resolveRepo(['--repo', 'a/b/c'], {}).ok === false && resolveRepo(['--repo'], {}).ok === false && resolveRepo([], { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'bad value' }).ok === false);
+    t('readiness script: no personal owner is hard-coded any more', !/ramiroangeli/.test(rd('scripts/check-readiness.mjs')) && /resolveRepo\(/.test(rd('scripts/check-readiness.mjs')));
+  }
   t('workflow: inputs reach the script through environment variables, never interpolated into the shell command', /--job "\$JOB_ID" --public-id "\$PUBLIC_ID" --mode "\$MODE"/.test(wf) && !/run:.*\$\{\{ *inputs/.test(wf));
-  t('workflow: runs on main only in this repository, one job at a time, never cancels half way, has a timeout', /ref: main/.test(wf) && /github\.repository == 'ramiroangeli\/sdahc-website'/.test(wf) && /cancel-in-progress: false/.test(wf) && /timeout-minutes: 20/.test(wf) && /persist-credentials: false/.test(wf));
+  t('workflow: runs on main only in this repository, one job at a time, never cancels half way, has a timeout', /ref: main/.test(wf) && /\n    if: github\.repository == 'ramiroangeli\/sdahc-website' \|\| github\.repository == 'sdahomechoices\/sdahc-website'\n/.test(wf) && /cancel-in-progress: false/.test(wf) && /timeout-minutes: 20/.test(wf) && /persist-credentials: false/.test(wf));
   t('workflow: secrets are referenced only as environment or action inputs and never echoed; the write token is the GitHub App token, real modes only, and reaches the job step only', !/echo .*secrets\./.test(wf) && (wf.match(/secrets\./g) ?? []).length === 5 && !/github\.token|secrets\.GITHUB_TOKEN/.test(wf) && (wf.match(/steps\.app-token\.outputs\.token/g) ?? []).length === 1 && /- name: Run the job\s*\n\s*env:[^]*GITHUB_TOKEN: \$\{\{ steps\.app-token\.outputs\.token \}\}/.test(wf) && /id: app-token\s*\n\s*if: inputs\.mode != 'dry_run'/.test(wf));
   t('workflow: the App token comes from a pinned action (full commit SHA), is limited to this repository and to contents write, pull requests write, checks read and deployments read', /uses: actions\/create-github-app-token@[0-9a-f]{40}\b/.test(wf) && /repositories: \$\{\{ github\.event\.repository\.name \}\}/.test(wf) && (wf.match(/permission-[a-z-]+: (read|write)/g) ?? []).join() === 'permission-contents: write,permission-pull-requests: write,permission-checks: read,permission-deployments: read' && !/permission-(workflows|administration|actions|statuses|secrets|environments)/.test(wf));
   t('the required check is the pull request\'s own run: ci.yml runs on pull_request and the publish code never dispatches a workflow', /^\s*pull_request:/m.test(rd('.github/workflows/ci.yml')) && !/dispatches|CI_WORKFLOW/.test(rd('scripts/lib/publish-git.mjs')) && !/dispatches|CI_WORKFLOW/.test(job));
