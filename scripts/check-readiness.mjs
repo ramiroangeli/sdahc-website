@@ -3,7 +3,10 @@
   Production-readiness checks for publishing the first listing. Read only: it inspects the repository, the
   GitHub rules (through `gh`, if available) and the configuration files. It changes nothing.
 
-    node scripts/check-readiness.mjs [--github]
+    node scripts/check-readiness.mjs [--github --repo owner/name]
+
+  --github inspects the repository on GitHub. The repository is GITHUB_REPOSITORY inside GitHub Actions, and --repo owner/name on a
+  developer machine (never assumed, never hard-coded).
 
   Each line is PASS, FAIL or UNVERIFIED. UNVERIFIED means this tool cannot see the thing (for example Vercel
   environment variables) and a person must check it. Exit code 1 if anything FAILs.
@@ -12,13 +15,13 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { repoRoot } from './lib/bundle-ts.mjs';
+import { resolveRepo } from './lib/repo-ref.mjs';
 
 const rd = (f) => readFileSync(join(repoRoot, f), 'utf8');
 const json = (f) => JSON.parse(rd(f));
 const sh = (cmd, args) => { try { return execFileSync(cmd, args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
 const rows = [];
 const add = (area, status, note) => rows.push({ area, status, note });
-const repo = 'ramiroangeli/sdahc-website';
 
 // approvers and compliance
 const approvers = json('src/data/listings/approvers.json').approvers;
@@ -51,6 +54,9 @@ add('CODEOWNERS file', codeowners ? 'PASS' : 'FAIL', codeowners ? 'present on th
 const onMain = sh('git', ['cat-file', '-e', 'origin/main:.github/CODEOWNERS']) !== null || sh('git', ['show', 'origin/main:.github/CODEOWNERS']) !== null;
 add('CODEOWNERS on main', onMain ? 'PASS' : 'FAIL', onMain ? 'present on origin/main' : 'not on main yet: it only takes effect after this branch is merged');
 if (process.argv.includes('--github')) {
+  const target = resolveRepo(process.argv.slice(2), process.env);
+  if (!target.ok) { console.error(`check-readiness: ${target.reason}`); process.exit(2); }
+  const repo = target.repo;
   const prot = sh('gh', ['api', `repos/${repo}/branches/main/protection`]);
   const rulesets = sh('gh', ['api', `repos/${repo}/rulesets`]);
   let codeOwnerRequired = false;
