@@ -4,11 +4,13 @@
 // an accessible <dialog> with the large photo and the full bio. Every bio is in the server-rendered HTML.
 // Photos: node scripts/prepare-team-photo.mjs <image> <slug> writes /images/team/<slug>.{avif,webp,jpg}; put the slug in "photo".
 import NeuralField from './NeuralField.astro';
-interface Member { name: string; role: string; label: string; color: 'blue' | 'violet' | 'teal'; photo: string; bio: string; bioFull?: string[] }
+interface Member { name: string; role: string; designation?: string; label: string; color: 'blue' | 'violet' | 'teal'; photo: string; bio?: string; bioFull?: string[] }
 interface Props { team: { heading: string; members: Member[] } }
 const { team } = Astro.props;
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-const full = (m: Member) => m.bioFull ?? [m.bio];
+const full = (m: Member) => m.bioFull ?? (m.bio ? [m.bio] : []);
+// A member with only bioFull shows its first paragraph on the card (clamped to three lines), so the text lives in one place.
+const summary = (m: Member) => m.bio ?? m.bioFull?.[0] ?? '';
 ---
 <section class="team" aria-labelledby="team-h" data-team>
   <div class="wrap team-head">
@@ -35,7 +37,8 @@ const full = (m: Member) => m.bioFull ?? [m.bio];
             <p class="pill" data-color={m.color}>{m.label}</p>
             <h3 class="team-name">{m.name}</h3>
             <p class="team-role">{m.role}</p>
-            <p class="team-bio">{m.bio}</p>
+            {m.designation && <p class="team-designation">{m.designation}</p>}
+            <p class="team-bio">{summary(m)}</p>
             <button type="button" class="read-more" data-open={i} aria-haspopup="dialog">Read more<span class="sr"> about {m.name}</span></button>
           </div>
         </div></li>
@@ -64,6 +67,7 @@ const full = (m: Member) => m.bioFull ?? [m.bio];
           <p class="pill" data-color={m.color}>{m.label}</p>
           <h3 class="team-name" id={`team-dn-${i}`}>{m.name}</h3>
           <p class="team-role">{m.role}</p>
+          {m.designation && <p class="team-designation">{m.designation}</p>}
           {full(m).map((para) => <p class="dlg-bio">{para}</p>)}
         </div>
       </div>
@@ -110,6 +114,7 @@ const full = (m: Member) => m.bioFull ?? [m.bio];
 .pill[data-color="teal"]{--c:var(--teal);--ink:var(--label-teal-ink)}
 .team-name{font-family:'Playfair Display',var(--serif);font-weight:700;font-size:26px;line-height:1.15;color:var(--navy);margin:0 0 4px}
 .team-role{font-family:'Source Sans 3',var(--sans);font-weight:600;font-size:16px;color:var(--slate);margin:0 0 12px}
+.team-designation{font-family:var(--sans);font-size:14px;line-height:1.4;color:var(--slate);margin:-8px 0 12px}
 .team-bio{font-family:var(--sans);font-size:16px;line-height:1.6;color:var(--slate);margin:0 0 16px;display:-webkit-box;-webkit-line-clamp:3;line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .read-more{margin-top:auto;font-family:var(--sans);font-weight:600;font-size:15px;color:var(--navy);background:none;border:0;border-bottom:2px solid var(--blue-mid);padding:2px 0;cursor:pointer}
 .read-more::after{content:'';position:absolute;inset:0;border-radius:inherit}

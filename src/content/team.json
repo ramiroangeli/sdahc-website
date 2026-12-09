@@ -15,11 +15,14 @@
     },
     {
       "name": "Ali Forbes",
-      "role": "Business Development Manager",
-      "label": "Business Development",
+      "role": "Client Services & Sales Operations Manager",
+      "designation": "Officer in Effective Control (Victoria)",
+      "label": "Client Services",
       "color": "violet",
       "photo": "",
-      "bio": "Leads business development at SDA Home Choices, building relationships and identifying opportunities for the business. She supports the progression of new opportunities from initial conversations through to transaction."
+      "bioFull": [
+        "Ali brings over 14 years of real estate experience to SDAHC, with a background in property portfolio management, client relations and complex transactions. She manages client services and sales operations, working closely with the Managing Director to support SDA property and portfolio sales. Holding a full Victorian real estate licence, she also serves as Officer in Effective Control (Victoria), overseeing the company’s Victorian real estate operations and regulatory obligations."
+      ]
     },
     {
       "name": "Ramiro Angeli",
